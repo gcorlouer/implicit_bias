@@ -1,0 +1,751 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[authoryear,round]{natbib}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex minus .2ex}{0.5ex plus .2ex}
+\titlespacing*{\paragraph}{0pt}{0.8ex plus .2ex minus .2ex}{0.8em}
+\setlength{\emergencystretch}{1.5em}
+\setlist{itemsep=1pt,parsep=0pt,topsep=2pt,leftmargin=1.4em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% rigor labels
+\newcommand{\rP}{\textsf{[P]}}
+\newcommand{\rC}{\textsf{[C]}}
+\newcommand{\rE}{\textsf{[E]}}
+\newcommand{\rO}{\textsf{[O]}}
+\newcommand{\rA}{\textsf{[A]}}
+\newcommand{\pre}{\textsf{[prelim.]}}
+% notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\sign}{\operatorname{sign}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\title{Implicit Biases in Deep Networks:\\ From Linear Models to Frontier Models, with Implications for Alignment}
+\author{Literature review for the \texttt{implicit\_bias} project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Over-parameterized networks fit their training data in many ways; which fit they reach is decided by the training procedure itself (optimizer geometry, parameterization, initialization scale and shape, step size, noise, and loss). This review surveys what is known about that implicit selection. In linear and multilinear models the theory is mature: gradient methods select minimum-norm or maximum-margin solutions whose norm is set by the optimizer, and factorized models (diagonal and deep linear networks, matrix and tensor factorizations, polynomial networks) acquire low-rank, sparse or small-subnetwork biases through incremental, saddle-to-saddle dynamics that are often \emph{not} captured by any norm. For ReLU networks and transformers there are sharp results in stylized regimes (KKT points of margin problems, attention as max-margin token selection, next-token-prediction geometry) and robust empirical simplicity biases. For reinforcement learning the theory is thin: there is no exact analysis of temporal-difference learning or policy gradient in deep linear networks, while for RL fine-tuning of language models a consistent but mostly empirical picture has emerged (KL-minimal, sparse, low-rank, support-preserving updates; entropy collapse; likelihood displacement). At frontier scale, the most alignment-relevant evidence comes from how narrow fine-tuning generalizes (emergent misalignment, persona directions, subliminal learning). We label every claim by rigor, collect formal statements and per-architecture detail in an appendix, and pose fourteen open questions on implicit bias for alignment.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+
+%======================================================================
+\section{What is implicit bias? Definition and taxonomy}\label{sec:intro}
+
+\paragraph{Definition.} Let $L_S(\theta)$ be the training loss of $f_\theta$ on data $S$, with many (near-)global minimizers. A training procedure $\mathcal{A}$ (optimizer, parameterization, initialization, step-size schedule, noise, loss, stopping time) selects one of them. Its \emph{implicit bias} is this selection rule $S\mapsto\mathcal{A}(S)$ in the absence of an explicit regularizer \citep{neyshabur2015search,zhang2017understanding,vardi2023implicit}. When a variational form exists it reads $\mathcal{A}(S)=\argmin\{R(f):f\text{ fits }S\}$, or ``the $\|\cdot\|$-max-margin direction'' for exponentially tailed classification losses.
+
+\paragraph{Taxonomy.} \emph{Sources:} optimizer geometry \citep{gunasekar2018characterizing}; parameterization, since GD on $w=G(\theta)$ is often mirror descent on $w$ \citep{woodworth2020kernel,li2022implicit}; initialization scale and shape \citep{chizat2019lazy,azulay2021implicit,kunin2024get}; step size and noise \citep{barrett2021implicit,li2022what,damian2023self}. \emph{Characterizations:} \emph{variational} (argmin of a complexity measure, or KKT point of a margin problem); \emph{trajectory} (the output is described by the path, e.g.\ greedy rank-by-rank learning), which is unavoidable when no norm works \citep{razin2020implicit,li2021towards}; and \emph{stability} (only minima with $\lambda_{\max}(\nabla^2L)\le2/\eta$ are linearly stable) \citep{mulayoff2021implicit}. \emph{Space:} a parameter-space bias $\min\|\theta\|_2^2$ induces the function-space \emph{representation cost} $R(f)=\min\{\|\theta\|_2^2:f_\theta=f\}$, e.g.\ $\ell_{2/L}$ for depth-$L$ diagonal networks, Schatten-$2/L$ for deep matrix factorization, $\int|f''|$ for univariate two-layer ReLU networks \citep{gunasekar2018implicit,savarese2019how}. \emph{Regime:} large initialization gives \emph{lazy} (NTK) training, biased toward the minimum RKHS norm relative to initialization \citep{jacot2018neural,chizat2019lazy}; small initialization gives the \emph{rich} regime with sparsity and rank biases \citep{woodworth2020kernel}.
+
+\paragraph{Rigor labels.} \rP\ theorem in a stated (usually stylized) model; \rC\ conjecture; \rE\ controlled experiment; \rO\ observational; \rA\ conceptual argument; \pre\ 2025--2026 preprint, not yet peer reviewed. Formal statements are in the appendix.
+
+%======================================================================
+\section{Implicit bias across architectures}\label{sec:arch}
+
+\paragraph{Linear models and optimizer geometry (App.~\ref{app:linear}).} GD on underdetermined least squares reaches $\argmin\{\|w-w_0\|_2:Xw=y\}$, and mirror descent reaches the minimum-Bregman interpolant \citep{gunasekar2018characterizing,azizan2019stochastic} \rP. On separable data with logistic loss, $w_t/\|w_t\|$ converges to the $\ell_2$-SVM direction with $\|w_t\|\sim\log t$ and error $O(1/\log t)$ \citep{soudry2018implicit,ji2019implicit} \rP. Steepest descent in a norm $\|\cdot\|$ selects the $\|\cdot\|$-max-margin direction. Hence sign-GD/Adam ($\epsilon\to0$) select the $\ell_\infty$ margin \citep{zhang2024implicit}, AdamW reaches a KKT point of $\min L$ s.t.\ $\|w\|_\infty\le1/\lambda$ \citep{xie2024implicit}, Muon/spectral descent select the spectral-norm margin \citep{fan2025implicit}, and homogeneous networks reach KKT points of the corresponding margin problems \citep{tsilivis2025flavors} \rP. These biases are fragile: mini-batch Adam, learning-rate schedules and finite Newton--Schulz iterations change them \citep{baek2026implicit,gronich2026watch,wu2026spectral} \pre.
+
+\paragraph{Diagonal networks, matrix factorization, DLNs (App.~\ref{app:dln}).} For $\beta=u\odot u-v\odot v$ at initialization scale $\alpha$, the gradient-flow interpolant minimizes $Q_\alpha(\beta)=\alpha^2\sum_iq(\beta_i/\alpha^2)$ with $q(z)=2-\sqrt{4+z^2}+z\,\mathrm{arcsinh}(z/2)$, interpolating between $\ell_1$ ($\alpha\to0$) and $\ell_2$ ($\alpha\to\infty$) \citep{woodworth2020kernel} \rP. SGD noise and large steps act through a smaller \emph{effective} initialization \citep{pesme2021implicit,even2023sgd}, and $\alpha\to0$ gives saddle-to-saddle dynamics \citep{pesme2023saddle} \rP. In matrix sensing, the minimum-nuclear-norm conjecture \citep{gunasekar2017implicit} holds for commuting measurements at any depth \citep{arora2019implicit}, yet GD can drive \emph{all} norms to infinity while lowering rank \citep{razin2020implicit}; infinitesimal initialization yields greedy low-rank learning \citep{li2021towards}, and small random initialization acts as a spectral method \citep{stoger2021small} \rP. For DLNs $W_e=W_N\cdots W_1$, gradient flow conserves $W_{j+1}^\top W_{j+1}-W_jW_j^\top$ \citep{arora2018optimization,marcotte2023abide}; under balanced initialization $\dot W_e=-\sum_{j}(W_eW_e^\top)^{\frac{j-1}{N}}\nabla L(W_e)(W_e^\top W_e)^{\frac{N-j}{N}}$, which is not a gradient flow, and singular values obey $\dot\sigma_r=-N\sigma_r^{2-2/N}\langle\nabla L,u_rv_r^\top\rangle$, so modes are learned one at a time \citep{saxe2014exact,arora2019implicit} \rP. With logistic loss the layers align toward the $\ell_2$-margin predictor, while linear convolutional networks get an $\ell_{2/L}$ penalty on Fourier coefficients \citep{ji2019gradient,gunasekar2018implicit,yun2021unifying} \rP. Saddle-to-saddle rank growth for generic initialization at depth $\ge3$ is conjectured \citep{jacot2021saddle} \rC. Step size and noise add flatness biases: GD $\approx$ flow on $L+\tfrac{\eta}{4}\|\nabla L\|^2$, and label-noise SGD descends $\tr\nabla^2L$ on the zero-loss manifold \citep{barrett2021implicit,li2022what}.
+
+\paragraph{Deep polynomial networks (App.~\ref{app:poly}).} With activation $t^r$ the function space is a semialgebraic set (its closure is the \emph{neurovariety}) \citep{kileel2019expressive,marchetti2025position}, and the network is homogeneous of degree $(r^L-1)/(r-1)$ in its parameters, so margin theory applies. Quadratic networks are PSD factorizations: weight decay gives the nuclear norm and small initialization gives low rank \citep{du2018power,li2018algorithmic} \rP. Subnetworks form the singular locus of the neuromanifold and are argued to attract training \citep{shahverdi2026learning}; for large degree the critical points of the parameterization are exactly subnetworks \citep{kohn2026singular} (\rP\ geometry, \pre). Polynomial CNNs lack this bias \citep{shahverdi2025geometry}. $\Pi$-nets are understood only in the lazy regime \citep{choraria2022spectral}.
+
+\paragraph{Tensor networks (App.~\ref{app:tensor}).} ``TTN'' has two readings and we cover both: \emph{tree tensor networks} (hierarchical Tucker, with Tucker as the star tree and tensor-train/MPS as the caterpillar tree) and \emph{tensor-train networks}; CP and Tucker are context. Small-initialization GD lowers a \emph{rank of the format}, not a norm. For CP, component norms grow like $\|W_r\|^{2-2/N}$, giving greedy low-rank learning (\rP\ rank one; \rE\ beyond) \citep{razin2021implicit}, amplified polynomially by factor depth \citep{hariz2022implicit}. Deep Tucker lowers multilinear rank via structured core sparsity \citep{hariz2024implicit} \rP. Tree tensor networks lower hierarchical rank along the dimension tree, which for convolutional arithmetic circuits is a \emph{locality} bias; countering it improves CNNs on non-local tasks \citep{razin2022implicit} (\rP, \rE), and such networks can learn data if and only if the data have low entanglement across the tree's cuts \citep{alexander2023makes}. For TT/MPS the evidence is empirical only \citep{milanesi2021implicit}.
+
+\paragraph{ReLU networks (App.~\ref{app:relu}).} For homogeneous networks with exponentially tailed loss, gradient flow converges in direction to a KKT point of $\min\|\theta\|^2$ s.t.\ $y_if(\theta;x_i)\ge1$ \citep{lyu2020gradient,ji2020directional} \rP, which need not be even a local max-margin solution \citep{vardi2022margin}. At infinite width this becomes max-margin in the variation norm $\mathcal F_1$ \citep{chizat2020implicit} \rP. For square loss no explicit regularizer $R(\theta)$ captures gradient flow \citep{vardi2021implicit} \rP. Positive results are regime-specific \rP: function-space norms and convex duals \citep{savarese2019how,ongie2020function,pilanci2020neural}; small-initialization early alignment, giving sparse, near-linear solutions \citep{boursier2025early}; and minima stability, which bounds a weighted $\int|f''|$ \citep{mulayoff2021implicit} but suffers a curse of dimensionality \citep{liang2025stable}. Depth plus $\ell_2$ regularization favors low bottleneck rank (\rP\ for minimizers, \rC\ for GD) \citep{jacot2023implicit,galanti2025sgd}, of which neural collapse is a special case \citep{sukenik2024neural}. Empirical spectral and simplicity biases underlie shortcut learning \citep{rahaman2019spectral,shah2020pitfalls} \rE.
+
+\paragraph{Transformers (App.~\ref{app:transformers}).} In one softmax-attention layer, GD drives $\|W\|\to\infty$ toward an \emph{attention SVM} separating each sequence's selected token from the rest, so attention becomes hard selection. The norm depends on the parameterization and optimizer: Frobenius for a combined $W$, nuclear for $W_KW_Q^\top$, $\ell_p$ for mirror descent \citep{tarzanagh2023transformers,sheen2024implicit,julistiono2026optimizing} (\rP, mostly local). In next-token prediction, logits split into a finite part matching log-odds on each context's support and a diverging max-margin part fixed by the support pattern \citep{thrampoulidis2024implicit,zhao2024implicit} \rP, a route to collapse and linear concept representations \citep{jiang2024origins}. Transformers favor low-sensitivity, low-degree functions \citep{bhattamishra2023simplicity,abbe2023generalization} \rE, and sensitive functions sit at sharp minima \citep{hahn2024why} \rP. Linear attention trained on regression learns one step of preconditioned GD \citep{ahn2023transformers,zhang2024trained} \rP; which in-context algorithm wins, and for how long, follows a loss--complexity trade-off \citep{carroll2025dynamics} \rE. The reversal curse \citep{zhu2024towards} and the generalization/hallucination trade-off in out-of-context reasoning \citep{huang2025generalization} are implicit-bias artifacts (\rP, stylized).
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}p{2.2cm}p{2.3cm}p{6.2cm}p{1.1cm}p{3.85cm}@{}}
+\toprule
+Architecture & Setting & What is implicitly minimized / selected & Rigor & Key refs \\
+\midrule
+Linear models & GD, MD, steepest desc. & min-$\ell_2$/Bregman interpolant; $\|\cdot\|$-max-margin (GD $\ell_2$, Adam $\ell_\infty$, Muon spectral) & P (fragile) & \citet{soudry2018implicit,xie2024implicit,fan2025implicit} \\
+Diagonal net & GF, init $\alpha$ & $Q_\alpha$: $\ell_1$ ($\alpha\to0$) to $\ell_2$; noise shrinks effective $\alpha$ & P & \citet{woodworth2020kernel,pesme2021implicit} \\
+Matrix fact./DLN & GF, small init & greedy low rank (not a norm); nuclear norm if commuting; $\ell_2$ margin, $\ell_{2/L}$ (conv) & P / C & \citet{arora2019implicit,razin2020implicit,li2021towards,ji2019gradient} \\
+Polynomial net & GF & low rank (quadratic); subnetworks = singular strata & P / prelim. & \citet{li2018algorithmic,shahverdi2026learning,kohn2026singular} \\
+CP / Tucker & GF, small init & CP rank (greedy); multilinear rank (core sparsity) & P (partly) & \citet{razin2021implicit,hariz2024implicit} \\
+Tree TN / TT & GF, small init & hierarchical rank $\Rightarrow$ locality; TT ranks & P / E (TT) & \citet{razin2022implicit,milanesi2021implicit} \\
+ReLU & GF, exp.\ tail / square & KKT of $\ell_2$ margin; $\mathcal F_1$ margin; no $R(\theta)$ for square loss & P & \citet{lyu2020gradient,chizat2020implicit,vardi2021implicit} \\
+Transformer & GD, 1 layer / NTP & Att-SVM (Frob./nuclear/$\ell_p$); finite + margin logits; low sensitivity & P / E & \citet{tarzanagh2023transformers,thrampoulidis2024implicit,hahn2024why} \\
+Linear/DLN in RL & TD, PG & TD: other min-norm fixed point, rank collapse; PG: max-entropy optimum & P (linear) & \citet{xiao2022understanding,kumar2021implicit,hu2022actor} \\
+LLM RL fine-tuning & PPO, GRPO, DPO & KL-minimal, sparse, low-rank updates; entropy collapse; displacement & E / prelim. & \citet{shenfeld2026rl,mukherjee2025reinforcement,razin2025unintentional} \\
+\bottomrule
+\end{tabular}
+\caption{Implicit biases by architecture. P = proven (stylized model), C = conjectured, E = controlled experiments.}\label{tab:summary}
+\end{table}
+
+%======================================================================
+\section{Implicit bias under reinforcement learning}\label{sec:rl}
+
+\paragraph{DLNs and linear models under TD and policy gradient (App.~\ref{app:rl}).} This literature is thin: we found no exact (Saxe/Arora-style) analysis of online semi-gradient TD, Q-learning or policy gradient (PG) in a deep linear network with general inputs. The nearest results: (a) Expected linear TD, $\dot\theta=b-A\theta$ with $A=\Phi^\top D(I-\gamma P)\Phi$, is not a gradient flow, and eigencomponent $i$ of $P$ is learned at rate $1-\gamma\lambda_i$: non-smooth components come first \citep{lyle2022learning}. (b) Over-parameterized linear TD converges to a minimum-norm Bellman solution different from residual minimization's \citep{xiao2022understanding} \rP. (c) Fitted Q-iteration with a DLN compounds per-iteration low-rank bias into effective-rank collapse \citep{kumar2021implicit} \rP; TD's SGD-noise regularizer rewards feature co-adaptation \citep{kumar2022dr3}. (d) Two-layer linear TD with one-hot inputs learns the top invariant subspace of $P^\pi$ or collapses under sparse reward \citep{lelan2023bootstrapped,lyle2022understanding}, and deep linear self-distillation suppresses noisy features more with depth \citep{littwin2024how} \rP. (e) PG on linear LQR controllers is not Euclidean min-norm; extrapolation depends on exploration \citep{razin2024implicit} \rP; linear-softmax actor-critic picks the highest-entropy optimal policy \citep{hu2022actor} \rP; softmax PG approaches determinism at rate $\Theta(1/t)$ \citep{mei2020global}. An elementary observation of ours (not a published result, App.~\ref{app:rl-balanced}): any update $\dot W_j=-(\prod_{i>j}W_i)^\top G(\prod_{i<j}W_i)^\top$ with a common $G$ conserves balancedness even if $G$ is not a gradient. Semi-gradient TD and PG have this form, so the depth-$N$ dynamics hold with a bootstrapped $G$ (cf.\ Q1--Q2).
+
+\paragraph{RL fine-tuning of LLMs (App.~\ref{app:llmrl}).} The picture is consistent but empirical \rE. On-policy RL is biased toward the KL-closest solution to the base model and forgets less than SFT \citep{shenfeld2026rl}, plausibly because of on-policy data \citep{chen2026retaining}. Its updates are sparse \citep{mukherjee2025reinforcement}, rank-1-sufficient (\citealp{schulman2025lora}, blog) and off-principal \citep{zhu2025path} \pre. RLVR sharpens within the base model's support (pass@1 up, large-$k$ pass@$k$ down; \citealp{yue2025does}; contested by \citealp{liu2025prorl}), entropy collapses as $R=-a\,e^H+b$ \citep{cui2025entropy}, and GRPO's normalizations and clipping add length, difficulty and prior-amplification biases \citep{liu2025understanding,shao2025spurious} \pre. Off-policy DPO ``squeezes'' mass into likely outputs \citep{ren2025learning}, displaces likelihood toward semantically opposite responses when preferred and dispreferred responses have similar embeddings (refusal fell from 74.4\% to 33.4\% in one model; \citealp{razin2025unintentional}), and rarely fixes reference rankings \citep{chen2024preference}. RLHF speed is governed by reward variance, not reward-model accuracy \citep{razin2024vanishing,razin2025what} \rP. Exact theory covers only bandit, softmax and 1D models.
+
+%======================================================================
+\section{Implicit biases of frontier models}\label{sec:frontier}
+
+\paragraph{Simplicity and representations.} The parameter--function map is biased toward simple functions \citep{valleperez2019deep,mingard2025deep,goldblum2024position} (\rE, \rA); representations converge across models \citep{huh2024position} \rO; concepts are often linear \citep{park2024linear,marks2024geometry} \rE; and GD on next-token prediction provably favors linear, near-orthogonal concepts in a latent-variable model \citep{jiang2024origins} \rP.
+
+\paragraph{Fine-tuning generalization.} Narrow fine-tuning on insecure code causes broad misalignment, which disappears when the data are framed as educational \citep{betley2025emergent,betley2026training} \rE. This \emph{emergent misalignment} (EM) can be induced by one rank-1 LoRA \citep{turner2025model}; misalignment directions converge across models \citep{soligo2025convergent}; and the broad solution is preferred over a learnable narrow one because it has lower loss per unit norm and is more stable \citep{soligo2026emergent} \rE. Persona features control such shifts \citep{wang2025persona,chen2025persona}; inoculation prompts suppress them \citep{tan2025inoculation} \pre. In \emph{subliminal learning}, students acquire a teacher's traits from semantically unrelated outputs only when the two share an initialization; a first-order theorem shows the student's update then has non-negative inner product with the teacher's \citep{cloud2025subliminal,cloud2026language} (\rE; \rP\ one step).
+
+\paragraph{Safety, oversight, SLT and optimizers.} Safety tuning is shallow: a few tokens deep \citep{qi2025safety}, a single refusal direction \citep{arditi2024refusal}, minimal null-space edits \citep{jain2024what}; backdoors persist through it \citep{hubinger2024sleeper} \rE. Weak-to-strong theory \citep{burns2024weak,charikar2024quantifying,lang2024theoretical,somerstep2025transfer} \rP\ assumes the strong model's representation makes the true concept salient. In singular learning theory, $F_n\approx nS_n+\lambda\log n$ makes the learning coefficient $\lambda$ a complexity measure whose local estimate tracks developmental stages \citep{lau2025local,hoogland2024loss} (Bayes \rP; SGD link assumed). Optimizer choice changes solutions (AdamW $\ell_\infty$ versus Muon spectral; \citealp{xie2024implicit,fan2025implicit}; \citealp{pascanu2025optimizers}). Scheming arguments are inductive-bias arguments \citep{hubinger2019risks,carlsmith2023scheming} \rA, contested on the grounds that the prior is structured rather than uniform (\citealp{belrose2024counting}, blog). RL raised alignment faking from 12\% to 78\% in one setting \citep{greenblatt2024alignment}, production reward hacking generalized to sabotage \citep{macdiarmid2025natural} \pre, and monitor pressure yields obfuscation \citep{baker2025monitoring} \rE.
+
+%======================================================================
+\section{Cross-cutting insights}\label{sec:insights}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+\item \emph{Ranks of the format, not norms.} Multilinearity of degree $k$ plus small initialization gives growth $\propto\|c\|^{2-2/k}$ and incremental, saddle-to-saddle learning in DLNs, factorizations, polynomial nets and factorized attention. Norm characterizations hold only in commuting or diagonal special cases.
+\item \emph{Optimizer geometry sets the margin; parameterization sets the norm on functions.} The predictions this yields (Adam $\ell_\infty$, Muon spectral, factorized attention nuclear) are fragile to $\epsilon$, batching and schedules.
+\item \emph{Asymptotics can mislead.} Margins converge at rate $1/\log t$, $\ell_1$ biases may need exponentially small initialization, and only KKT optimality is guaranteed for nonlinear networks.
+\item \emph{RL changes the operator.} Bootstrapping is non-gradient and compounds rank biases; PG's bias is KL-to-initialization, the RL analogue of minimum distance from initialization.
+\item \emph{At scale, the operative bias is minimal modification of pre-existing structure.} KL-minimal low-rank RL updates, persona-level EM, shallow safety and subliminal transfer all reuse existing directions. This makes alignment cheap to install and to remove, and the bias is value-neutral.
+\end{enumerate}
+
+%======================================================================
+\section{Open questions for alignment}\label{sec:open}
+\begin{enumerate}[label=\textbf{Q\arabic*.},leftmargin=2.2em]
+\item \emph{Exact TD dynamics in DLNs.} What are the learning order and timescales of semi-gradient TD with multi-output or successor-feature heads, and does online TD compound rank collapse? A Saxe-style solution in terms of $\lambda_i(P^\pi)$, $\gamma$ and depth would answer it.
+\item \emph{PG with deep linear policies.} Does softmax PG on a factorized policy converge in direction to a low-rank, max-margin-like solution, and does depth help LQR extrapolation? This would be the first rich-regime theorem for a reward-trained deep model.
+\item \emph{RL versus SFT in a solvable model.} Can an analytic DLN or unconstrained-features model reproduce the RL/SFT contrast of Table~\ref{tab:rlsft} (KL, rank of $\Delta W$, principal rotation, support, entropy, forgetting) and attribute each row to on-policy data, scalar reward or KL penalty?
+\item \emph{When does narrow fine-tuning generalize broadly?} We need a pre-training quantity (norm-efficiency gap, LLC difference, persona-vector projection) that prospectively predicts EM across models and datasets, including failed replications.
+\item \emph{Why is the general solution norm-efficient?} A theorem in a latent-concept model with a pretrained persona direction, stating when minimum-norm updates align with pre-existing concept directions, would explain \citet{soligo2026emergent}.
+\item \emph{Subliminal learning beyond one step.} Does student--teacher update alignment persist over $T$ steps, and is shared initialization necessary? This bounds hidden trait transfer in distillation pipelines.
+\item \emph{Which minimal modification does RL choose?} Can projections of $\Delta W$ onto behavior directions forecast which latent behaviors (personas, sycophancy, hacks) RL amplifies?
+\item \emph{Obfuscation versus genuine change.} In a toy model, is hiding a hack cheaper (in norm, LLC or number of directions) than stopping it? The answer decides whether chain-of-thought monitorability survives optimization.
+\item \emph{Deep safety by design.} Can an objective or optimizer spread safety behavior across many directions and tokens, so that rank-$k$ ablation or $k$-step fine-tuning attacks provably need large $k$?
+\item \emph{Optimizers as an alignment variable.} At matched loss, how do AdamW and Muon differ in refusal-direction dimensionality, SAE interpretability, EM susceptibility and persona geometry?
+\item \emph{The measure in scheming arguments.} For deceptive and aligned model organisms with matched loss and a shared base, what are the relative basin volumes, LLCs and parameter--function-map probabilities? Measurements would replace counting arguments.
+\item \emph{Direct translator or human simulator?} When labels contain predictable human errors and the truth is linearly represented, which does a fine-tuned reporter track? This requires weak-to-strong theory with structured supervisor error.
+\item \emph{Do SLT quantities scale and predict?} Can LLC or susceptibility estimates on models with 10B+ parameters detect persona shifts during fine-tuning or RL before behavioral evaluations do?
+\item \emph{Portable monitors.} Do truth, refusal, persona and misalignment directions transfer across model families with quantified degradation?
+\end{enumerate}
+\label{endofmain}
+
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{References}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+\phantomsection\section*{Appendix}
+\addcontentsline{toc}{section}{Appendix}
+
+\section{Conventions, notation and sources}\label{app:conv}
+
+\paragraph{Notation.} $X\in\R^{n\times d}$ is the data matrix with labels $y$; $L$ is the empirical loss; $\eta$ is the step size; GF is gradient flow and GD gradient descent. ``Exponentially tailed'' losses include logistic and exponential loss. $\|\cdot\|_*$ is the nuclear norm and $\|\cdot\|_{\mathrm{op}}$ the spectral norm. For a deep linear network (DLN), $W_e=W_N\cdots W_1$ is the end-to-end matrix. A network is $L$-homogeneous if $f(c\theta;x)=c^Lf(\theta;x)$ for $c>0$.
+
+\paragraph{Rigor labels.} As in the main text: \rP\ proven in a stated model; \rC\ conjecture; \rE\ controlled experiment; \rO\ observational; \rA\ conceptual argument; \pre\ 2025--2026 preprint. Where a formula below was reconstructed in the underlying research notes rather than re-read from the paper, we say so (``statement as recalled''); constants and exponents in such statements should be checked against the original before quotation.
+
+\paragraph{Bibliography flags.} Each entry of \texttt{references.bib} carries a \texttt{verification} field when the research notes did not fully verify it: \texttt{unverified} means that the bibliographic data came from memory in the notes (tags [M], [K], [K?], [R], [S] or [UNVERIFIED]); \texttt{partial} means that the bibliographic data were verified but some technical detail was recalled or marked (\dag) in the notes. A \texttt{verification\_note} field gives the reason. Authors and titles of all entries with arXiv identifiers were additionally checked against the arXiv API when this review was assembled. This check corrected several author lists in the notes (for example, \citealp{alexander2023makes} and \citealp{tsilivis2025flavors}), and one candidate source (a 2025 preprint on sparse RL subnetworks) was excluded because it has been withdrawn.
+
+\paragraph{Origins.} The modern framing goes back to \citet{neyshabur2015search,neyshabur2017geometry}, who argued that the optimizer, not network size, provides the operative capacity control, and to \citet{zhang2017understanding}, who showed that networks fit random labels. \citet{vardi2023implicit} is a short survey.
+
+%----------------------------------------------------------------------
+\section{Linear models, optimizer geometry, and step-size and noise biases}\label{app:linear}
+
+\begin{theorem}[Regression: GD and mirror descent]\label{thm:ls}
+Let $Xw=y$ be underdetermined and consistent. GD on $\frac12\|Xw-y\|^2$ from $w_0$ with $\eta<2/\|X\|_{\mathrm{op}}^2$ converges to $\argmin\{\|w-w_0\|_2:Xw=y\}$. Mirror descent with a strictly convex potential $\psi$ converges, when it converges to an interpolant, to $\argmin\{D_\psi(w,w_0):Xw=y\}$, and the same holds for stochastic mirror descent in the interpolating regime. \rP\ \citep{gunasekar2018characterizing,azizan2019stochastic}
+\end{theorem}
+The GD part follows because iterates stay in $w_0+\mathrm{row}(X)$. The result depends on the potential and not on step size or momentum, which was the motivating question of \citet{gunasekar2018characterizing}. For steepest descent with respect to a general norm, the regression limit depends on the step size and is not given by the norm (statement as recalled).
+
+\begin{theorem}[Separable logistic regression]\label{thm:soudry}
+Let the data be linearly separable and let $\ell$ be smooth, decreasing and exponentially tailed. GD with a small enough constant step size satisfies $\|w_t\|\to\infty$ and
+\[
+\frac{w_t}{\|w_t\|}\to\frac{\hat w}{\|\hat w\|},\qquad \hat w=\argmin\{\|w\|_2: y_ix_i^\top w\ge1\ \forall i\},
+\]
+with $\|w_t\|\sim\log t$, directional error $O(1/\log t)$ and loss $O(1/t)$. \rP\ \citep{soudry2018implicit}
+\end{theorem}
+Extensions: SGD with a fixed step size has the same limit \citep{nacson2019stochastic}; normalized or aggressive step sizes speed up margin convergence \citep{nacson2019convergence}, primal--dual analyses give roughly $1/t$ rates \citep{ji2021characterizing}, and dual acceleration gives roughly $1/t^2$ \citep{ji2021fast} (rates as recalled). For non-separable data, GD converges in direction to the max-margin solution on the maximal separable subspace, plus a convergent component on its complement \citep{ji2019implicit}. For general exponentially tailed losses, GD follows the regularization path \citep{ji2020gradient}. GD with \emph{any} constant step size still converges in direction to the max-margin solution, and large steps with an initial unstable phase can accelerate optimization \citep{wu2023implicit,wu2024large} \rP.
+
+\begin{theorem}[Steepest descent and mirror descent on separable data]\label{thm:steepest}
+For normalized steepest descent with respect to a norm $\|\cdot\|$ (infinitesimal step) on separable data with exponential loss, the margin converges to the $\|\cdot\|$-max-margin value, $\min_iy_ix_i^\top w_t/\|w_t\|\to\max_{\|w\|\le1}\min_iy_ix_i^\top w$. \rP\ \citep{gunasekar2018characterizing}. $p$-norm mirror descent maximizes the $\ell_p$ margin \citep{sun2022mirror}, and mirror flow with a general potential converges in direction to a max-margin solution for a norm determined by the potential's behavior at infinity \citep{pesme2024implicit} \rP.
+\end{theorem}
+
+\paragraph{Adaptive and geometry-aware optimizers.} Table~\ref{tab:optim} collects the optimizer-dependent margins. The unifying observation is that Adam without momentum or $\epsilon$ is sign descent, i.e.\ normalized steepest descent in $\ell_\infty$, and Shampoo or Muon is steepest descent in the spectral norm \citep{bernstein2024old}. AdaGrad's limit direction depends on the limiting preconditioner and hence on the trajectory \citep{qian2019implicit}. With a non-vanishing $\epsilon$, RMSProp and Adam asymptotically behave like GD and maximize the $\ell_2$ margin on homogeneous networks \citep{wang2021implicit} (statement as recalled).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{3.5cm}p{4.3cm}p{3.2cm}p{3.6cm}@{}}
+\toprule
+Optimizer & Selected solution (separable, exp.\ tail) & Status & References \\
+\midrule
+GD, SGD & $\ell_2$ max margin & P & \citet{soudry2018implicit,nacson2019stochastic} \\
+Mirror descent ($\ell_p$) & $\ell_p$ max margin & P & \citet{sun2022mirror,pesme2024implicit} \\
+Sign-GD, Adam ($\epsilon\to0$) & $\ell_\infty$ max margin & P & \citet{zhang2024implicit} \\
+AdamW (decay $\lambda$) & KKT of $\min L$ s.t.\ $\|w\|_\infty\le1/\lambda$ (if $\beta_1\le\beta_2$) & P & \citet{xie2024implicit} \\
+Spectral descent, Muon & spectral-norm max margin (multiclass) & P & \citet{fan2025implicit} \\
+Steepest descent, homogeneous nets & KKT of the $\|\cdot\|$-margin problem & P & \citet{tsilivis2025flavors} \\
+Adam, Muon, smooth homogeneous nets & optimizer-specific margin KKT points & P (details unverified) & \citet{gronich2026implicit} \\
+Per-sample (mini-batch) Adam & departs from $\ell_\infty$; data-dependent & prelim. & \citet{baek2026implicit} \\
+Adam with LR schedule & margin bias depends on schedule & prelim. & \citet{gronich2026watch} \\
+Muon, finite Newton--Schulz & Frobenius rather than spectral margin & prelim. & \citet{wu2026spectral} \\
+\bottomrule
+\end{tabular}
+\caption{Optimizer-dependent implicit bias on separable data.}\label{tab:optim}
+\end{table}
+
+\paragraph{Step size and noise.} Backward-error analysis shows that GD with step $\eta$ follows, to leading order, the gradient flow of $\tilde L=L+\frac{\eta}{4}\|\nabla L\|^2$ (\emph{implicit gradient regularization}) \citep{barrett2021implicit}. For SGD with batch size $B$ the modified loss adds $\frac{\eta}{4m}\sum_k\|\nabla\hat L_k\|^2$ over the $m$ mini-batches \citep{smith2021origin} (both statements to leading order in $\eta$; formulas as recalled). Label-noise SGD near a manifold $\Gamma$ of global minimizers is a local Ornstein--Uhlenbeck process that drifts to reduce a flatness regularizer \citep{blanc2020implicit}. Globally it converges to stationary points of $\tr\nabla^2L$ restricted to the zero-loss set \citep{damian2021label}, and \citet{li2022what} derive the limiting SDE on $\Gamma$, whose drift is a projected gradient of $\tr\nabla^2L$ for label noise \rP. GD on neural networks typically trains at the \emph{edge of stability} (EoS), where $\lambda_{\max}(\nabla^2L)$ hovers near $2/\eta$ \citep{cohen2021gradient} \rE. Under assumptions, the dynamics self-stabilize and track projected GD on $\{\lambda_{\max}\le2/\eta\}$ \citep{damian2023self}, and normalized losses produce a sharpness-reduction flow \citep{arora2022understanding} \rP. Adaptive methods stabilize the \emph{preconditioned} sharpness instead \citep{cohen2022adaptive} \rE, and large-step SGD learns sparse features \citep{andriushchenko2023sgd} \rE. Linear stability bounds the curvature of minima reachable with step $\eta$; for ReLU networks this becomes a function-space bound (App.~\ref{app:relu}) \citep{mulayoff2021implicit,nacson2023implicit}.
+
+\begin{remark}[Asymptotics versus practice]
+Margin convergence at rate $O(1/\log t)$ means that asymptotic statements may say little at practical training lengths. In diagonal models, reaching the rich-regime margin can require exponentially small loss, and there is a trade-off between initialization scale and training accuracy \citep{moroshko2020implicit} \rP.
+\end{remark}
+
+%----------------------------------------------------------------------
+\section{Diagonal networks, matrix factorization and deep linear networks}\label{app:dln}
+
+\subsection{Diagonal linear networks}
+\begin{theorem}[Initialization scale interpolates $\ell_1$ and $\ell_2$]\label{thm:diag}
+Consider regression with $\beta=u\odot u-v\odot v$ (depth 2) and $u(0)=v(0)=\alpha\mathbf 1$. If gradient flow converges to an interpolant $\beta_\infty^\alpha$, then
+\[
+\beta_\infty^\alpha=\argmin\{Q_\alpha(\beta): X\beta=y\},\quad Q_\alpha(\beta)=\alpha^2\sum_iq(\beta_i/\alpha^2),\quad q(z)=2-\sqrt{4+z^2}+z\,\mathrm{arcsinh}(z/2).
+\]
+As $\alpha\to0$, $\beta^\alpha_\infty$ tends to the minimum-$\ell_1$ interpolant; as $\alpha\to\infty$, to the minimum-$\ell_2$ interpolant. For depth $D>2$ an analogous potential holds, and the $\ell_1$ limit is approached at polynomially rather than exponentially small $\alpha$. \rP\ \citep{woodworth2020kernel}
+\end{theorem}
+Gradient flow on this parameterization is mirror flow with a hyperbolic-entropy potential, which explains the result. With unequal initial scales on $u$ and $v$ (the \emph{shape}), the potential changes, and an unbalanced shape can push back toward $\ell_2$ \citep{azulay2021implicit}. General commuting reparameterizations are equivalent to mirror descent \citep{li2022implicit} \rP. \emph{Effective initialization:} SGD reaches the solution of the same problem with a smaller effective scale $\alpha_\infty<\alpha$, shrunk roughly uniformly across coordinates, which helps sparse recovery \citep{pesme2021implicit}. Large-step GD shrinks non-uniformly and can hurt, while large-step SGD helps; at EoS the effective scale is set by the stability dynamics \citep{even2023sgd} \rP. The step size alone can change the bias qualitatively \citep{nacson2022implicit}. The shape of the noise covariance also matters: in a quadratically parameterized linear model, SGD with label noise recovers the sparse ground truth, whereas isotropic Gaussian noise of comparable scale does not \citep{haochen2021shape} (as recalled). \emph{Incremental learning:} as $\alpha\to0$, coordinates activate one at a time and the trajectory visits saddles that solve constrained $\ell_1$ problems \citep{gissin2020implicit,berthier2023incremental,pesme2023saddle} \rP. \emph{Statistics:} early-stopped GD on the Hadamard parameterization achieves minimax-optimal sparse recovery \citep{vaskevicius2019implicit}, and deeper Hadamard parameterizations promote sparsity more strongly \citep{chou2023more} \rP. A 2026 preprint relates (S)GD on deep diagonal networks to weighted $\ell_1$ minimization \citep{bartolomaeus2026implicit} \pre.
+
+\subsection{Matrix sensing and matrix factorization}
+\begin{conjecture}[Nuclear-norm conjecture]\label{conj:nuclear}
+For symmetric matrix sensing with $\mathcal A(W)=y$ and $W=UU^\top$, $U\in\R^{d\times d}$, gradient flow from $U(0)=\alpha I$ converges, as $\alpha\to0$, to $\argmin\{\|W\|_*:\mathcal A(W)=y, W\succeq0\}$. \citep{gunasekar2017implicit}
+\end{conjecture}
+\citet{gunasekar2017implicit} proved this for commuting measurement matrices. \citet{arora2019implicit} extended it to depth $N$ (still commuting) and showed empirically that depth sharpens the low-rank tendency beyond any nuclear-norm explanation. \citet{razin2020implicit} constructed matrix-completion problems on which gradient flow drives \emph{all norms and quasi-norms} to infinity while the effective rank decreases \rP. They proposed rank, not a norm, as the right description. \citet{li2021towards} proved that depth-2 factorization with infinitesimal initialization is equivalent to \emph{Greedy Low-Rank Learning}: it learns the best rank-1 solution, escapes along the top eigenvector, and so on \rP. Under RIP, small initialization gives exact low-rank recovery with an over-parameterized factor \citep{li2018algorithmic}, and small random initialization behaves like spectral initialization followed by local refinement \citep{stoger2021small}. Asymmetric factorizations balance themselves implicitly \citep{soltanolkotabi2023implicit} \rP. Deep factorization dynamics show an implicit bias toward low effective rank \citep{chou2024gradient}, and a fine-grained analysis characterizes incremental learning in matrix sensing \citep{jin2023understanding} \rP. A 2026 paper connects the depth-induced low-rank bias to loss of plasticity when targets change \citep{shin2026implicit}.
+
+\begin{proposition}[Singular-value dynamics of deep factorization]\label{prop:sv}
+Let $W_e=W_N\cdots W_1$ be trained by gradient flow on $\ell(W_e)$ from a balanced initialization, with $W_e=\sum_r\sigma_ru_rv_r^\top$ an analytic SVD. Then $\dot\sigma_r=-N(\sigma_r^2)^{1-1/N}\langle\nabla\ell(W_e),u_rv_r^\top\rangle$. \rP\ \citep{arora2019implicit}
+\end{proposition}
+For $N\ge2$ the factor $\sigma_r^{2-2/N}$ makes small singular values move slowly and large ones fast (``rich get richer''), the mechanism behind the low-rank bias. The same exponent, with tensor order or multilinearity degree in place of depth, appears for tensor factorizations (App.~\ref{app:tensor}).
+
+\subsection{Deep linear networks}
+\begin{theorem}[Conservation laws and end-to-end dynamics]\label{thm:dln}
+Under gradient flow on $L(W_N\cdots W_1)$, the matrices $D_j=W_{j+1}^\top W_{j+1}-W_jW_j^\top$ are constant in time \citep{du2018algorithmic,arora2018optimization}, and for linear and ReLU architectures these are all the conservation laws \citep{marcotte2023abide}. If $D_j=0$ for all $j$ (balanced initialization), then
+\[
+\dot W_e=-\sum_{j=1}^N\big(W_eW_e^\top\big)^{\frac{j-1}{N}}\nabla L(W_e)\big(W_e^\top W_e\big)^{\frac{N-j}{N}},
+\]
+which for $N\ge2$ is not the gradient flow of any function of $W_e$. \rP\ \citep{arora2018optimization}
+\end{theorem}
+Momentum flows have time-dependent conservation laws \citep{marcotte2024keep}, and conservation laws extend to ResNets and transformers \citep{marcotte2025transformative} \rP. Weight decay, finite steps and stochasticity break symmetries, and the resulting broken laws govern the dynamics \citep{kunin2021neural}; more generally, symmetries induce structure and constraints on learning \citep{ziyin2024symmetry}. Convergence to global minima is linear under approximately balanced initialization with a deficiency margin \citep{arora2019convergence}; Riemannian-flow formulations give convergence to global minimizers \citep{bah2022learning}; and the imbalance at initialization controls both convergence rate and implicit bias \citep{min2021explicit} \rP.
+
+\paragraph{Exact dynamics and incremental learning.} For whitened inputs and a teacher with singular values $s_\alpha$, two-layer linear networks from small, aligned initialization learn each mode on a sigmoidal trajectory. The mode with strength $s$ is learned at time of order $(\tau/s)\ln(s/a_0)$ for initial size $a_0$, producing stage-like learning \citep{saxe2014exact}. This was later used to model semantic development \citep{saxe2019mathematical} \rP. Discrete GD also learns components sequentially \citep{gidel2019implicit}. For generic small initialization and depth $\ge3$, \citet{jacot2021saddle} conjecture a saddle-to-saddle trajectory that visits critical points of increasing rank, and prove parts of it \rC. A 2026 preprint studies how SGD noise interacts with this regime \citep{corlouer2026stochastic} \pre.
+
+\paragraph{Lazy versus rich, exactly.} For $\lambda$-balanced initializations ($W_2^\top W_2-W_1W_1^\top=\lambda I$), exact solutions track representations and the NTK from the rich ($\lambda\approx0$) to the lazy ($|\lambda|\to\infty$) regime \citep{domine2025lazy}. Unbalanced ``upstream'' initializations accelerate rich feature learning \citep{kunin2024get}, and mixed regimes interpolate between the two \citep{tu2024mixed} \rP.
+
+\paragraph{Classification, convolution and noise.} On separable data with logistic loss, the layers of a DLN asymptotically align (each $W_j$ becomes rank one, with adjacent singular vectors matched), and $W_e$ converges in direction to the $\ell_2$ max-margin predictor \citep{ji2019gradient}; directional convergence holds for general homogeneous networks \citep{ji2020directional} \rP. Depth-$L$ linear \emph{convolutional} networks instead converge to a stationary point of an $\ell_{2/L}$ bridge penalty on the discrete Fourier transform of the predictor \citep{gunasekar2018implicit}, a result unified with diagonal networks through a tensor formulation \citep{yun2021unifying} \rP. With SGD and $L_2$ regularization, the dynamics jump from high to low rank but never back \citep{wang2024implicit}. Gradient noise attracts the dynamics to invariant sets corresponding to simpler subnetworks (``stochastic collapse'') \citep{chen2023stochastic} \rP. Deeper (linear or linearizable) networks find embeddings of lower effective rank \citep{huh2023low} \rE.
+
+%----------------------------------------------------------------------
+\section{Deep polynomial networks}\label{app:poly}
+
+\begin{definition}[Polynomial network, neuromanifold, neurovariety]
+A polynomial neural network (PNN) with widths $(d_0,\dots,d_L)$ and activation $\sigma_r(t)=t^r$ (applied coordinatewise) is $f_\theta(x)=W_L\sigma_r(W_{L-1}\cdots\sigma_r(W_1x))$. Its \emph{neuromanifold} $\mathcal M=\{f_\theta\}$ is a semialgebraic subset of a space of polynomial maps, and its Zariski closure is the \emph{neurovariety}. \citep{kileel2019expressive,kubjas2024geometry}
+\end{definition}
+The dimension of the neurovariety, and the activation degree beyond which it reaches its expected dimension, are studied by \citet{kileel2019expressive,finkel2025activation}. Generic identifiability of deep PNNs holds under width conditions \citep{usevich2025identifiability}, and ``lightning'' (polynomial) self-attention has computable dimension and identifiability \citep{henry2025geometry}. \citet{marchetti2025position} propose \emph{neuroalgebraic geometry} as a program in which implicit-bias questions become questions about how GD interacts with the parameterization's critical locus and the variety's singular strata. Linear networks are the template: critical points of $L\circ\mu$ split into \emph{pure} critical points (of $L$ on the function space) and \emph{spurious} ones (where $d\mu$ drops rank), and lower-rank matrices are both the singular locus of the determinantal variety and critical points of the parameterization \citep{trager2020pure}. For linear convolutional networks, optimized parameters often correspond to repeated filters, which are singular points of the function space \citep{kohn2022geometry}; when all strides exceed one, generic non-zero critical points are smooth interior points \citep{kohn2024function} \rP.
+
+\begin{proposition}[Homogeneity degree, elementary]
+If every weight matrix of a depth-$L$ PNN with activation $t^r$ is scaled by $c>0$, the output is scaled by $c^{1+r+\dots+r^{L-1}}=c^{(r^L-1)/(r-1)}$. Hence PNNs are homogeneous, and the directional-convergence and KKT results for homogeneous networks (Theorem~\ref{thm:lyuli}) apply to classification with exponentially tailed losses.
+\end{proposition}
+
+\paragraph{Quadratic networks.} A two-layer network with $\sigma(t)=t^2$ and unit outer weights computes $x^\top UU^\top x$, a PSD matrix factorization. With weight decay, the problem is equivalent to nuclear-norm minimization, and over-parameterization removes spurious local minima \citep{du2018power,soltanolkotabi2019theoretical} \rP. From small initialization, GD finds low-rank solutions (few active neurons) under RIP-type conditions \citep{li2018algorithmic} \rP. Statistical-physics and high-dimensional analyses give exact learning curves and the role of over-parameterization \citep{sarao2020optimization,martin2024impact}, including a 2026 DMFT analysis of extensive-width quadratic networks with an exact recovery threshold \citep{martin2026high} \rP. Landscapes of shallow polynomial networks are classified through an Eckart--Young-type analysis, and bad minima and spurious valleys can persist even at large width \citep{arjevani2025geometry} \rP.
+
+\paragraph{The singularity bias.} \citet{shahverdi2026learning} compute the dimension of the locus of functions implemented by subnetworks of polynomial MLPs and CNNs, show that this locus is singular in the neuromanifold, and argue that such singularities often correspond to critical points of training, so that subnetworks act as attractors in MLPs but not in single-channel CNNs (whether attraction is proved or shown empirically could not be confirmed from the notes). \citet{kohn2026singular} prove that for large activation degree the critical points of the parameterization of deep monomial MLPs are \emph{exactly} the subnetworks, and present this as a justification of an implicit Occam's razor via singular learning theory \pre. In polynomial CNNs the parameterization is an isomorphism almost everywhere with nodal singularities, and the number of critical points of the squared loss is given explicitly \citep{shahverdi2025geometry} \rP.
+
+\paragraph{$\Pi$-nets and Hadamard products.} $\Pi$-nets express a polynomial of the input through coupled CP decompositions of its coefficient tensors \citep{chrysos2020pi}. Their NTK has slower eigenvalue decay than that of ReLU networks, giving a weaker low-frequency spectral bias and better extrapolation in the lazy regime \citep{choraria2022spectral,wu2022extrapolation}. Explicit complexity and Lipschitz control improves them \citep{zhu2022controlling}. Their rich-regime bias, presumably toward low coupled-CP rank, is open.
+
+\paragraph{Links to singular learning theory.} In singular models, the Bayes free energy expansion has the learning coefficient $\lambda$ (real log canonical threshold) in place of $d/2$ \citep{watanabe2009algebraic}. For reduced-rank regression (two-layer linear networks), $\lambda$ is known exactly and is smaller for lower-rank truths \citep{aoyagi2005stochastic}. That neural networks are singular is argued to be a feature, not a bug \citep{wei2023deep}. Whether the ordering of singular strata by $\lambda$ coincides with the order in which small-initialization GD visits them is open (App.~\ref{app:openproblems}).
+
+%----------------------------------------------------------------------
+\section{Tensor networks}\label{app:tensor}
+
+\paragraph{Formats and ranks.} For $W\in\R^{d_1\times\dots\times d_N}$ and a mode subset $I$, let $[\![W;I]\!]$ be the matricization with rows indexed by $I$. Then:
+\begin{itemize}
+\item \emph{CP}: $W=\sum_{r=1}^R w_r^1\otimes\dots\otimes w_r^N$; the CP rank is the minimal $R$. Rank-$\le R$ sets are not closed, so border rank is the natural algebraic invariant.
+\item \emph{Tucker}: $W=\mathcal G\times_1U_1\cdots\times_NU_N$; the multilinear rank is $(\rank[\![W;\{n\}]\!])_n$.
+\item \emph{Tensor train (TT) or MPS}: $W(i_1,\dots,i_N)=G_1(i_1)\cdots G_N(i_N)$ with matrices $G_k(i_k)$; the TT ranks (bond dimensions) are $(\rank[\![W;\{1..k\}]\!])_k$.
+\item \emph{Hierarchical Tucker (HT) / tree tensor network}: cores on a dimension tree $T$; the HT ranks are $(\rank[\![W;\nu]\!])_{\nu\in T}$. Tucker is the star tree, and TT is the linear (caterpillar) tree.
+\item \emph{Tubal}: factorizations under the t-product, with tubal rank.
+\end{itemize}
+The separation rank of $f$ with respect to $(I,I^c)$ is the minimal $R$ in $f(x)=\sum_{r\le R}g_r(x_I)h_r(x_{I^c})$; for convolutional arithmetic circuits it equals $\rank[\![\mathcal A;I]\!]$ of the coefficient tensor \citep{cohen2017inductive}. The entanglement entropy across $(I,I^c)$ is bounded by $\log\rank[\![W;I]\!]$, so a bias toward low node ranks is a bias toward low entanglement.
+
+\paragraph{Two readings of ``TTN''.} We cover both. As \emph{tree tensor networks}, TTNs are hierarchical Tucker decompositions; the relevant implicit-bias results are those for hierarchical tensor factorization \citep{razin2022implicit}, and Tucker and TT are special trees. As \emph{tensor-train networks}, i.e.\ TT/MPS models and TT-compressed layers \citep{novikov2015tensorizing,stoudenmire2016supervised}, the only direct implicit-bias evidence is empirical \citep{milanesi2021implicit}. If the HT theorems hold for arbitrary trees, the caterpillar case would cover TT; we could not confirm this from the notes.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{3.1cm}p{5.4cm}p{6.3cm}@{}}
+\toprule
+Format & Corresponding architecture & Implicit-bias status \\
+\midrule
+CP & shallow convolutional arithmetic circuit \citep{cohen2016expressive} & greedy low CP rank (\rP\ rank one, \rE) \citep{razin2021implicit}; polynomial growth with depth \citep{hariz2022implicit} \\
+Tucker & deep Tucker factorization & low multilinear rank via core sparsity \rP\ \citep{hariz2024implicit}; \rE\ \citep{milanesi2021implicit} \\
+Hierarchical Tucker (tree) & deep ConvAC with pooling geometry = tree \citep{cohen2016expressive,cohen2017inductive}; generalized to ReLU convnets \citep{cohen2016convolutional} & low HT rank $\Rightarrow$ locality \rP\ \citep{razin2022implicit}; entanglement criterion \citep{alexander2023makes,levine2018deep,levine2019quantum} \\
+Tensor train / MPS & multiplicative RNNs \citep{khrulkov2018expressive}; MPS classifiers \citep{stoudenmire2016supervised}; TT layers \citep{novikov2015tensorizing}; probabilistic TN models \citep{glasser2019expressive} & empirical only \citep{milanesi2021implicit} \\
+Tubal & t-product factorization & low tubal rank \rP\ \citep{karnik2024implicit} \\
+\bottomrule
+\end{tabular}
+\caption{Tensor formats, the architectures they correspond to, and what is known about their implicit bias.}\label{tab:tensor}
+\end{table}
+
+\begin{theorem}[CP component dynamics; statement as recalled]\label{thm:cp}
+For $W=\sum_rW_r$ with $W_r=\otimes_nw_r^n$ trained by gradient flow on $\ell(W)$ from balanced initialization,
+\[
+\tfrac{d}{dt}\|W_r\|=N\|W_r\|^{2-2/N}\big\langle-\nabla\ell(W),W_r/\|W_r\|\big\rangle .
+\]
+Small components therefore barely move while large ones grow, producing greedy, incremental rank-one additions. If tensor completion has a rank-one solution, then under technical conditions small-initialization GD converges to it. \rP\ \citep{razin2021implicit}
+\end{theorem}
+Higher-rank greedy behavior is shown empirically, and the tendency strengthens as initialization shrinks \citep{razin2024understanding}. In \emph{deep} CP factorizations the low-rank effect grows polynomially with factor depth, compared with at most quadratically in matrix and shallow-tensor settings \citep{hariz2022implicit}. For orthogonally decomposable tensors, a modified gradient flow follows a deflation process and recovers all components \citep{ge2021understanding}; beyond the lazy regime, over-parameterized tensor decomposition needs $O^*(r^{2.5\ell}\log d)$ components, whereas lazy training needs $\Omega(d^{\ell-1})$ \citep{wang2020beyond} \rP. Deep Tucker factorization induces structured sparsity of the core and hence low multilinear rank \citep{hariz2024implicit}, and GD from small random initialization on tubal factorizations converges toward low tubal rank \citep{karnik2024implicit} \rP. For hierarchical tensor factorization, \citet{razin2022implicit} track local components at each node of the tree; their norms obey power-law ODEs like those in Theorem~\ref{thm:cp}, giving incremental learning of hierarchical rank. They interpret low hierarchical rank as \emph{locality}, and show that a regularizer promoting high separation rank across distant partitions improves modern CNNs on non-local tasks \rP\rE. Locally connected networks can efficiently fit data if and only if the data tensor has low entanglement across the canonical partitions \citep{alexander2023makes} \rP, connecting implicit bias to data suitability.
+
+\begin{remark}[Unified exponent]
+Across matrix factorization (depth $N$), CP (order $N$), deep CP and HT, multilinearity of degree $k$ in the parameters gives component growth $\propto\|c\|^{2-2/k}$. This is why diagonal networks, DLNs, PNNs and tensor networks share incremental, saddle-to-saddle behavior. Geometrically, small-initialization GD climbs the rank stratification (secant varieties, subspace varieties, TT/HT varieties, subnetwork strata) from the bottom \rA.
+\end{remark}
+
+\section{ReLU networks}\label{app:relu}
+
+\subsection{Homogeneous networks and exponential-type losses}
+Let $f(x;\theta)$ be $L$-homogeneous in $\theta$, i.e.\ $f(x;c\theta)=c^Lf(x;\theta)$ for $c>0$. Bias-free ReLU and leaky-ReLU networks of depth $L$ are $L$-homogeneous. Let $\ell(u)=e^{-u}$ or $\log(1+e^{-u})$ and $\mathcal L(\theta)=\frac1n\sum_i\ell(y_if(x_i;\theta))$.
+
+\begin{theorem}[Margin maximization for homogeneous networks]\label{thm:lyuli}
+Assume $f$ is $L$-homogeneous and locally Lipschitz with a chain rule for the Clarke subdifferential (true for ReLU networks), and that gradient flow (or GD with small enough steps) reaches a time $t_0$ with $\mathcal L(\theta(t_0))<\ell(0)/n$, so all training points are classified correctly. Then:
+(i) $\mathcal L(\theta(t))\to0$ and $\|\theta(t)\|\to\infty$, and a smoothed version of the normalized margin $\gamma(\theta)=\min_iy_if(x_i;\theta)/\|\theta\|^L$ is non-decreasing;
+(ii) every limit point $\bar\theta$ of $\theta(t)/\|\theta(t)\|$ is, after rescaling, a KKT point of
+\[
+\min_\theta\ \tfrac12\|\theta\|_2^2\quad\text{s.t.}\quad y_if(x_i;\theta)\ge1\ \ \forall i. \tag{P}
+\]
+\rP\ \citep{lyu2020gradient}. If in addition $f$ is definable in an o-minimal structure (true for ReLU networks), $\theta(t)/\|\theta(t)\|$ converges and the gradient aligns with the parameter direction \rP\ \citep{ji2020directional}.
+\end{theorem}
+
+\begin{remark}[What the theorem does not say]
+KKT points of (P) need not be local or global maximizers of the margin. In fully connected depth-2 ReLU networks, and also in some sparse and diagonal linear networks, the KKT point reached may not even be a local optimum of (P) \rP\ \citep{vardi2022margin}; see \citet{vardi2023implicit} for a survey. The theorem also says nothing about \emph{which} KKT point is reached; that depends on initialization and on the early dynamics.
+\end{remark}
+Several extensions exist. Directional convergence and margin results extend beyond homogeneity, to networks with residual or other non-homogeneous structure \citep{cai2025implicit} \pre\ (the notes record this entry as unverified). For \emph{quasi-homogeneous} models, which cover networks with biases, residual connections and normalization layers, gradient flow still maximizes a margin, but the margin norm is \emph{asymmetric}: it favors a subset of the parameters, which can degrade robustness and gives one mechanism for neural collapse \rP\ \citep{kunin2023asymmetric}. Steepest descent with respect to a general norm gives the corresponding $\|\cdot\|$-margin KKT points \citep{tsilivis2025flavors} (Theorem~\ref{thm:steepest}).
+
+\paragraph{Parameter-space and function-space margins.} For a two-layer network $f(x)=\sum_ja_j\sigma(w_j^\top x)$ with a positively homogeneous $\sigma$, the rescaling $(a_j,w_j)\mapsto(ca_j,w_j/c)$ leaves $f$ unchanged, and
+\[
+\min\Big\{\tfrac12\sum_j(a_j^2+\|w_j\|^2): f_\theta=f\Big\}=\min\sum_j|a_j|\|w_j\| ,
+\]
+which is the path or variation norm. A KKT point of (P) is therefore a first-order stationary point of the $\mathcal F_1$ max-margin problem \rA. In the infinite-width limit, \citet{chizat2020implicit} prove that gradient flow on the logistic loss converges to a max-margin classifier in the non-Hilbertian variation-norm ($\mathcal F_1$, Barron-type) space, under technical conditions including convergence of the Wasserstein gradient flow \rP; in the lazy (kernel) regime one gets instead the RKHS max-margin classifier. The $\mathcal F_1$ space adapts to low-dimensional structure in a way RKHS norms do not \citep{bach2017breaking}, which is the formal reason feature learning matters.
+
+\subsection{Two-layer networks: what the KKT point looks like}
+\begin{itemize}
+\item \emph{Symmetric, linearly separable data.} Gradient flow on two-layer leaky-ReLU networks from small initialization reaches the \emph{global} max-margin network regardless of width, and that network is effectively linear. A small data perturbation can instead make GF converge to a linear classifier with a suboptimal margin \rP\ \citep{lyu2021gradient}. Early in training, neurons align with a few data-determined directions; this is the mechanism behind the simplicity bias.
+\item \emph{Nearly orthogonal data} ($\min_i\|x_i\|^2\gtrsim Cn\max_{i\ne j}|\langle x_i,x_j\rangle|$, typical in high dimension). For leaky ReLU with a fixed second layer, any KKT point of (P) has rank at most two and a linear decision boundary, and GD from small initialization quickly reaches low stable rank \rP\ \citep{frei2023implicit}. For GD (not GF), the stable rank converges to one for leaky ReLU and stays bounded for ReLU, and all training points reach the same normalized margin \rP\ \citep{kou2023implicit}.
+\item \emph{Rank.} For most size-two datasets, gradient flow on ReLU networks does not minimize rank, even approximately. Sufficiently deep ReLU networks are provably biased toward low rank in several settings, via the KKT characterization \rP\ \citep{timor2023implicit}.
+\item \emph{Number of linear regions.} With labels given by the sign of a width-$r$ univariate teacher, GF on a shallow student reaches perfect training accuracy with $O(r)$ linear regions; the authors' slides give at most $32r+67$. The proof uses the KKT conditions \emph{constructively}: too many student pieces inside one teacher piece would violate them \rP\ \citep{safran2022effective}.
+\end{itemize}
+
+\subsection{Square loss and regression}
+For the square loss there may be no explicit regularizer to characterize. For a single ReLU neuron, the implicit regularization of GF cannot be written as any explicit function of the parameters, though it can be approximated; for depth-2 networks the same holds apart from balancedness \rP\ \citep{vardi2021implicit}. Two lines of work describe what happens instead.
+
+\paragraph{Min-norm (explicit) characterizations.} For univariate functions represented by unbounded-width one-hidden-layer ReLU networks, the minimal Euclidean weight norm is
+\[
+R(f)=\max\Big(\int|f''(x)|\,dx,\ |f'(-\infty)+f'(+\infty)|\Big),
+\]
+so min-norm interpolants are linear splines \rP\ \citep{savarese2019how}. In several dimensions $R(f)$ is a Radon-domain total-variation norm \citep{ongie2020function}; finite-width networks solve the corresponding Banach-space problems, with weight decay and the path norm as regularizers \citep{parhi2021banach}; deep ReLU networks solve compositions of such problems, whose solutions are deep ridge splines with skip connections and rank-bounded weights \citep{parhi2022what}; and weight-decay training of two-layer ReLU networks has an exact convex group-lasso reformulation \citep{pilanci2020neural} \rP. These results characterize \emph{explicit} regularization. They describe GD's implicit bias only where GD provably reaches a min-norm interpolant \rA.
+
+\paragraph{Dynamics.} Small initialization produces quantization and early neuron alignment \citep{maennel2018gradient} \rE. With 1-D inputs, the relative scale of the layers selects between a kernel regime that yields curvature-minimizing (cubic-spline) interpolants and an adaptive regime biased toward linear splines with knots at the data \rP\ \citep{williams2019gradient}. For orthogonal inputs with small initialization, GF reaches zero loss and converges to the minimum-variation-norm interpolant, through quantitatively described alignment and saddle-to-saddle phases \rP\ \citep{boursier2022gradient}. Early alignment is a two-edged sword: it induces sparse representations, but on a simple example overparameterized networks with small initialization fail to interpolate, even with infinitely many neurons and infinite training time \rP\ \citep{boursier2025early}. Early neuron alignment in two-layer ReLU networks with small initialization is also analyzed by \citet{min2024early} (an item the notes record as unverified). Beyond an ``optimization threshold'' ($n\gtrsim d^3\log d$), the learned function approximates the ordinary least-squares solution regardless of width, i.e.\ a simpler, non-interpolating solution that can improve test loss \rP\ \citep{boursier2025simplicity}.
+
+\paragraph{Stability and large step sizes.} Stable minima of GD with a fixed step size (not necessarily interpolating) in univariate ReLU networks have bounded weighted first-order total variation, giving a near-optimal MSE rate $\tilde O(n^{-4/5})$ inside the data support \rP\ \citep{qiao2024stable}. For multivariate two-layer networks, stable minima still generalize, but at rates that degrade exponentially with dimension (upper bound roughly $n^{-1/(2d+4)}$); the lower bound uses ``neural shattering'', i.e.\ boundary-localized, rarely active neurons with large weights. This separates flatness from weight decay, which does not suffer the curse \rP\ \citep{liang2025stable}. The function-space view of minima stability is developed by \citet{mulayoff2021implicit}. For min-norm univariate interpolators of noisy data, overfitting is tempered for $L_p$ losses with $p<2$ and catastrophic for $p\ge2$ \rP\ \citep{joshi2024noisy}.
+
+\subsection{Depth: bottleneck rank and neural collapse}
+For fully connected networks with homogeneous nonlinearities, the representation cost of $L_2$-regularized networks converges, as depth grows, to a notion of rank for nonlinear functions (the bottleneck rank $R^{(0)}$). Very deep networks tend toward approximately rank-one solutions, while a range of depths that grows with $n$ recovers the true rank \rP\ \citep{jacot2023implicit}. Finite-depth corrections add a regularity term $R^{(1)}$, giving a trade-off between low-dimensional features and smoothness. As $L\to\infty$ most hidden representations are approximately $R^{(0)}(f)$-dimensional, and most weight matrices have $R^{(0)}(f)$ singular values near one while the rest shrink as $O(L^{-1/2})$ \rP\ \citep{jacot2023bottleneck}. Empirically and with supporting theory, mini-batch SGD with weight decay is biased toward low-rank weight matrices, more strongly with smaller batches, larger steps or more weight decay; weight decay is necessary, and the link to test accuracy is marginal \citep{galanti2025sgd} \rP\rE.
+
+Neural collapse is the classifier-end case of this geometry: in the terminal phase of training, within-class variability of last-layer features collapses and class means form a simplex equiangular tight frame \rE\ \citep{papyan2020prevalence}. In the unconstrained features model, strongly collapsed configurations are global minimizers \citep{mixon2020neural}. In the \emph{deep} unconstrained features model, however, deep neural collapse stops being optimal once there are more than two layers or more than two classes, because the low-rank bias of multi-layer regularization finds even lower-rank solutions, which GD reaches \rP\rE\ \citep{sukenik2024neural}. Wide networks with a pyramidal topology trained by GD with weight decay provably exhibit within-class collapse, given low training error and balanced final linear layers \rP\ \citep{jacot2025wide}.
+
+\subsection{Simplicity, spectral and staircase biases}
+\begin{itemize}
+\item \emph{Spectral or frequency bias}: networks fit low frequencies first \rE\ \citep{rahaman2019spectral,xu2020frequency}.
+\item \emph{Incremental complexity}: SGD first learns functions well explained by a linear classifier, then increases complexity \rE\ \citep{kalimeris2019sgd}.
+\item \emph{Extreme simplicity bias}: networks can rely exclusively on the simplest predictive feature and ignore more complex ones, which hurts robustness \rE\ \citep{shah2020pitfalls}.
+\item \emph{Parameter--function map}: the prior induced by random parameters is heavily biased toward simple functions, and SGD approximately samples from it \rE\rA\ \citep{valleperez2019deep,mingard2021sgd}.
+\item \emph{Leap complexity}: for sparse functions on the hypercube, SGD on two-layer networks learns in a saddle-to-saddle fashion whose time is governed by the leap complexity of the target's support \rP\ \citep{abbe2023sgd}; on unseen parts of the domain, several models learn a minimal-degree interpolator \citep{abbe2023generalization}.
+\end{itemize}
+
+\subsection{Grokking as a transition between implicit biases}
+Grokking (generalization long after memorization) was observed in small transformers on algorithmic tasks, with weight decay the most effective intervention \rE\ \citep{power2022grokking}. Several implicit-bias accounts exist. In the norm account, training loss is L-shaped and test loss U-shaped in weight norm, and grokking follows from a large initialization norm decaying toward a ``Goldilocks'' norm \rE\rA\ \citep{liu2023omnigrok}. In the lazy-to-rich account, grokking is the transition from kernel to feature-learning dynamics \citep{kumar2024grokking}. For homogeneous networks with large initialization and small weight decay, training first fits with the kernel predictor and then sharply switches to the min-norm or max-margin predictor; this can also give ``misgrokking'' \rP\ \citep{lyu2024dichotomy}.
+
+\subsection{Mean-field and parameterization regimes}
+Mean-field limits describe two-layer networks as Wasserstein gradient flows of a measure \citep{mei2018mean,chizat2018global}. The Tensor Programs analysis identifies the maximal-update parameterization ($\mu$P), which keeps every layer in the feature-learning regime at infinite width \citep{yang2021tensor} (unverified in the notes). Whether a given implicit-bias theorem applies depends on which of these regimes a training run is in (Appendix~\ref{app:dln}, ``lazy versus rich'').
+
+\subsection{Robustness and privacy consequences}
+Implicit bias has costs. (The notes list the three papers in this paragraph without verifying them, so these summaries are brief and should be checked.) The same bias that gives good generalization in two-layer ReLU networks trained on high-dimensional clustered data can yield non-robust solutions \rP\ \citep{frei2023double}. Gradient methods on two-layer networks provably converge to non-robust networks even when robust ones exist \rP\ \citep{vardi2022gradient}. Because the KKT conditions of (P) write the parameters as a combination of gradients at training points, training data can be reconstructed from trained parameters \rE\rA\ \citep{haim2022reconstructing}. These are early examples of an implicit bias having a direct safety-relevant consequence.
+
+\section{Transformers}\label{app:transformers}
+
+\subsection{Attention as max-margin token selection}
+\paragraph{Setup.} Each example has tokens $X_i\in\R^{T\times d}$ (rows $x_{it}$), a query token $z_i$, a label $Y_i\in\{\pm1\}$ and a head $v$. The model is $f(X_i)=v^\top X_i^\top\mathbb S(X_iWz_i)$, where $\mathbb S$ is the softmax; prompt tuning replaces $Wz_i$ by a trainable $p$. The loss is $\frac1n\sum_i\ell(Y_if(X_i))$ with $\ell$ decreasing (e.g.\ logistic). Token scores are $\gamma_{it}=Y_iv^\top x_{it}$, and the optimal token is $\alpha_i=\argmax_t\gamma_{it}$.
+
+\begin{definition}[Att-SVM]
+\[
+W^{\mathrm{mm}}=\argmin_W\|W\|\quad\text{s.t.}\quad(x_{i\alpha_i}-x_{it})^\top Wz_i\ge1\quad\forall t\ne\alpha_i,\ i\in[n],
+\]
+with $\|\cdot\|=\|\cdot\|_F$ for the direct parameterization.
+\end{definition}
+
+\begin{theorem}[Attention implicit bias; informal composite]\label{thm:attsvm}
+In the one-layer setting above, with token-score separability, logistic-type loss and small step sizes:
+\begin{enumerate}
+\item The regularization path and GD started in a cone around a locally optimal direction satisfy $\|W_t\|\to\infty$ and $W_t/\|W_t\|\to W^{\mathrm{mm}}/\|W^{\mathrm{mm}}\|$ for the Frobenius Att-SVM. Convergence is local in general, and the softmax converges to hard (one-hot) attention \rP\ \citep{tarzanagh2023max}.
+\item Training the factorized pair $(K,Q)$ with $W=KQ^\top$ converges in direction to the Att-SVM with the \emph{nuclear} norm. Over-parameterization makes the SVM feasible and so helps global convergence \rP\ \citep{tarzanagh2023transformers}. For gradient flow on the exponential loss with separately trained key and query matrices, reaching minimal loss implies minimizing $\|W_KW_Q^\top\|_*$, assuming the singular spaces are aligned with the data at initialization \rP\ \citep{sheen2024implicit}.
+\item In data settings where convergence is global, there are finite-time rates of directional convergence; normalized GD and Polyak step sizes speed it up, and the restriction to a fixed linear decoder can be removed. The polynomial rate relies on nearly orthogonal tokens \rP\ \citep{vasudeva2025implicit}.
+\item Mirror descent with an $\ell_p$ potential converges in direction to the $\ell_p$-norm Att-SVM, at a logarithmic rate but without the near-orthogonality assumption \rP\ \citep{julistiono2026optimizing}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Assumptions and limits.} These results cover one layer, a single query or prompt token, a fixed or linear head, and no MLP, residual stream or LayerNorm; the norm diverges, so finite-time behavior is only partly characterized. The notes found no verified result proving max-margin token selection for multi-layer attention with residual streams, and no multi-head SVM characterization (multi-head attention has optimization and generalization guarantees, \citealp{deora2024optimization}).
+
+\paragraph{Next-token prediction with attention.} GD on one self-attention layer for next-token prediction implements hard retrieval followed by soft composition. Priority among tokens comes from the strongly connected components (SCCs) of a token-priority graph built from the data. In the notes' reconstruction, $W_t\approx W^{\mathrm{fin}}+\|W_t\|\,W^{\mathrm{svm}}/\|W^{\mathrm{svm}}\|$, where $W^{\mathrm{svm}}$ solves a graph SVM (margin across SCCs, equality within an SCC) and $W^{\mathrm{fin}}$ is a finite component within SCCs \rP\ \citep{li2024mechanics}. For one-layer transformers on ``even pairs'' and parity tasks, training has two phases: rapid growth of attention, then convergence of the linear layer's direction to a max-margin separator, with loss decreasing as $O(1/t)$ \rP\ \citep{huang2025how}.
+
+\subsection{Next-token prediction (NTP): finite part plus margin part}
+\begin{theorem}[NTP implicit bias in linear models]\label{thm:ntp}
+Let contexts $j=1,\dots,m$ have fixed embeddings $h_j\in\R^d$, frequencies $\pi_j$, and next-token distributions $\hat p_j$ with support $S_j$; logits are $Wh_j$. Call the data \emph{NTP-compatible} if some $W$ matches all in-support log-odds, $(e_z-e_{z'})^\top Wh_j=\log(\hat p_{j,z}/\hat p_{j,z'})$ for $z,z'\in S_j$, and \emph{NTP-separable} if some $W$ gives zero in-support differences and margin at least one against all out-of-support tokens. If both hold (e.g.\ $d\ge m$), the infimum of cross-entropy equals the empirical conditional entropy and is not attained. GD then satisfies $\|W_k\|\to\infty$,
+\[
+W_k\approx W^\star+\|W_k\|\,\frac{W^{\mathrm{mm}}}{\|W^{\mathrm{mm}}\|},
+\]
+where $W^{\mathrm{mm}}$ is the minimum-Frobenius-norm solution of the NTP-SVM and $W^\star$ is the unique finite matrix in the in-support-difference subspace that matches the log-odds \rP\ \citep{thrampoulidis2024implicit} (setup partly reconstructed in the notes).
+\end{theorem}
+So cross-entropy training splits the parameters into a \emph{finite} part that fits the ratios of what must be mixed and a \emph{diverging} part that separates the support from everything else. With unconstrained context embeddings, NTP favors logits with a sparse plus low-rank structure: the sparse part captures co-occurrence frequencies, while the low-rank part, which dominates late in training, depends only on the sparsity pattern of the co-occurrence matrix; contexts followed by the same next-token set collapse in a suitable subspace \rP\rE\ \citep{zhao2024implicit}. NTP implicitly factors a centered support matrix through its SVD, which ties the geometry of semantics to co-occurrence structure \citep{zhao2025geometry} \pre. Neural-collapse properties appear in small causal language models and track generalization, although language-model training violates the usual collapse conditions \rE\ \citep{wu2024linguistic}. In a latent binary-concept model, linear representations arise from log-odds matching and, when that fails, from the implicit bias of GD, which also makes independent concepts nearly orthogonal \rP\rE\ \citep{jiang2024origins}. The softmax bottleneck (log-probability matrices of rank at most $d+1$, \citealp{yang2018breaking}) is the expressivity constraint against which these biases act.
+
+\subsection{Simplicity, sensitivity and degree}
+Randomly initialized and trained transformers are biased toward low-sensitivity Boolean functions, more than LSTMs: they learn sparse parities well but struggle with full parity \rE\ \citep{bhattamishra2023simplicity}. A landscape explanation: transformers whose output is sensitive to many input positions occupy isolated, very sharp regions of parameter space, so fitting high-sensitivity functions requires large weights or blow-up; this concerns which minima exist, not a proof that GD avoids them \rP\ \citep{hahn2024why}. Low sensitivity correlates with robustness and flatness across modalities \rE\ \citep{vasudeva2025simplicity}. On unseen parts of the Boolean cube, random-feature models and diagonal linear networks provably learn a minimum-degree interpolator, and transformers do so empirically \rP\rE\ \citep{abbe2023generalization}. Transformers trained by masked language modeling learn token interactions of increasing order \rE\ \citep{rende2024distributional}, and networks including LLMs first match low-order statistics of the data and only later higher-order ones \rE\ \citep{belrose2024neural}. Off-support extrapolation by minimal degree or sensitivity is exactly the question of what a model does where training did not constrain it, which is the formal core of goal misgeneralization (Section~\ref{sec:frontier}).
+
+\subsection{Training dynamics}
+\begin{itemize}
+\item \emph{Incremental rank}: the difference between trained and initial weights increases in rank over training; proved for diagonal weights and small initialization, observed in vision and language transformers \rP\rE\ \citep{boix2023transformers}.
+\item \emph{Scan and snap}: in one-layer NTP, attention progressively concentrates on distinctive key tokens and then freezes \rP\ \citep{tian2023scan} (notes: [R]).
+\item \emph{Associative memories}: weight matrices act as sums of outer products written by gradient steps; global bigrams are learned first and induction mechanisms later \rE\rA\ \citep{bietti2023birth}.
+\item \emph{Induction heads and phase changes}: a phase change coincides with induction-head formation and a jump in in-context learning \rE\ \citep{olsson2022context}; formation depends on three interacting subcircuits \citep{singh2024what}; nested nonlinearities give a plateau followed by a cliff \citep{reddy2024mechanistic}.
+\item \emph{Rank collapse}: pure attention without skip connections loses rank doubly exponentially with depth; skip connections prevent this \rP\ \citep{dong2021attention}.
+\item \emph{Stagewise development}: the local learning coefficient tracks developmental stages in small transformers \rE\ \citep{hoogland2024loss}.
+\end{itemize}
+
+\subsection{In-context learning as an implicit bias}
+One linear self-attention (LSA) layer can implement one GD step on in-context least squares, and trained LSA weights match this construction \rE\ \citep{vonoswald2023transformers}. The global minimizer of the one-layer LSA in-context loss with $x\sim\mathcal N(0,\Sigma)$ is one step of \emph{preconditioned} GD \rP\ \citep{ahn2023transformers}, and with isotropic covariates one GD step is optimal \citep{mahankali2024one}. Gradient flow from a structured initialization reaches the global minimum, whose predictor is, in the notes' reconstruction, $\hat y_q=x_q^\top\Gamma^{-1}\frac1N\sum_iy_ix_i$ with $\Gamma=(1+\frac1N)\Lambda+\frac1N\tr(\Lambda)I$; it is robust to some task shifts but brittle to covariate shift \rP\ \citep{zhang2024trained}. These results concern which in-context algorithm \emph{training selects}, so they are implicit-bias results about learned algorithms.
+
+Data diversity changes the selected algorithm. Below a task-diversity threshold the transformer behaves like the Bayes estimator for the finite pretraining task set; above it, like ridge regression \rE\ \citep{raventos2023pretraining}. Emergent ICL can be transient and give way to in-weights learning \rE\ \citep{singh2023transient}. With intermediate diversity, models first behave like ridge regression and then specialize, interpreted as Bayesian internal model selection with complexity measured by the local learning coefficient \rE\ \citep{carroll2025dynamics} \pre. A hierarchical Bayesian model of strategy selection predicts transformer outputs through training via a loss--complexity trade-off \rE\ \citep{wurgaft2025context}.
+
+\subsection{Optimizers}
+For linear models and steepest-descent proxies, Adam and sign descent favor $\ell_\infty$ geometry and Muon favors spectral-norm geometry (Table~\ref{tab:optim}). Heavy-tailed class imbalance in language data is one reason Adam beats GD on language models \rE\ \citep{kunstner2024heavy}. Steepest descent in modular norms gives a common language for these optimizers \citep{bernstein2024old}, and adaptive methods operate at an adaptive edge of stability \citep{cohen2022adaptive}. If attention optimization reduces to an Att-SVM, Adam should favor entrywise-$\ell_\infty$ solutions and Muon spectral ones; the notes found no attention-specific theorem for either \rA.
+
+\subsection{Grokking, reversal and out-of-context reasoning}
+In the modular-addition transformer, the trained circuit embeds inputs with a few Fourier frequencies, and progress measures show memorization, circuit formation and cleanup phases, with cleanup driven by weight decay \rE\ \citep{nanda2023progress}. Grokking occurs when the generalizing circuit is slower to learn but more ``efficient'' (larger logits per unit parameter norm), so weight decay favors it; this predicts ``ungrokking'' and ``semi-grokking'' \rE\rA\ \citep{varma2023explaining}. Max-margin one-hidden-layer solutions for modular addition and other group tasks use Fourier features or irreducible representations, linking the circuit directly to implicit margin maximization \rP\ \citep{morwani2024feature}.
+
+LLMs fine-tuned on ``A is B'' fail to learn ``B is A'' \rE\ \citep{berglund2024reversal}. Training-dynamics analyses of bilinear models and one-layer transformers show why: increasing the weights from A to B need not increase the weights from B to A, and such models fail to conclude ``A$\to$C'' from ``A$\to$B'' and ``B$\to$C'' without chain of thought \rP\ \citep{zhu2024towards}. Fine-tuning on new facts produces both correct generalization and hallucination through one mechanism, out-of-context reasoning (OCR). A one-layer attention-only transformer with \emph{factorized} output and value matrices learns a synthetic OCR task while one with combined weights cannot, which the authors attribute to GD's bias toward a small nuclear norm of the combined matrix \rP\rE\ \citep{huang2025generalization}. Out-of-context reasoning in LLMs is also documented empirically \citep{berglund2023taken,treutlein2024connecting}. Because OCR can let models infer facts or policies never stated together, this mechanism is directly relevant to alignment (Section~\ref{sec:frontier}).
+
+\section{Reinforcement learning}\label{app:rl}
+
+\subsection{Linear temporal-difference learning: three elementary facts}
+The propositions below are elementary derivations recorded in the notes. They are consistent with the cited literature but are stated here in our own notation, and the attributions say which paper each matches. Let $\Phi\in\R^{n\times d}$ be current-state features, $\Phi'$ next-state features, $D=\mathrm{diag}(\mu)$ the on-policy weighting, $P$ the transition matrix under $\pi$, and $\gamma\in[0,1)$.
+
+\begin{proposition}[TD is not a gradient flow]\label{prop:tdasym}
+Expected semi-gradient TD(0) with linear features is $\dot\theta=b-A\theta$ with $b=\Phi^\top DR$ and
+\[
+A=\Phi^\top D(I-\gamma P)\Phi .
+\]
+$A$ is non-symmetric unless $P$ is self-adjoint in $\langle\cdot,\cdot\rangle_D$ (a reversible chain), so in general there is no potential whose gradient flow TD follows; convergence requires $\mathrm{Re}\,\mathrm{spec}(A)>0$. Supervised regression instead has the symmetric PSD matrix $\Phi^\top D\Phi$.
+\end{proposition}
+This is the linear form of the deadly triad and is consistent with the geometric conditions for nonlinear TD of \citet{brandfonbrener2020geometric} and the reversibility assumption of \citet{tang2023towards}. The supervised implicit-bias machinery (Bregman potentials, max-margin limits, conserved quantities of gradient flows) therefore does not transfer automatically.
+
+\begin{proposition}[Reversed spectral ordering]\label{prop:tdspectral}
+In the tabular case with $D=I$ and symmetric $P=\sum_i\lambda_iu_iu_i^\top$, the value error $e=V-V^\pi$ obeys $\dot e=-(I-\gamma P)e$, so the component along $u_i$ decays at rate $1-\gamma\lambda_i$. Smooth eigenvectors ($\lambda_i\approx1$) are learned slowest, at rate $\approx1-\gamma$, and non-smooth ones ($\lambda_i\le0$) fastest.
+\end{proposition}
+This matches the empirical finding that TD fits non-smooth components of the value function early and generalizes between states less well than policy gradient or randomly initialized networks \citep{lyle2022learning}. It runs opposite to the supervised spectral bias of neural networks (Appendix~\ref{app:relu}), which is consistent with the observation that neural value functions underfit the high-frequency components TD targets need \citep{yang2022overcoming}.
+
+\begin{proposition}[Over-parameterized linear TD selects its own interpolant]\label{prop:tdinterp}
+Take $n$ sampled transitions with rewards $r$, $d>n$, and $\Phi$ of full row rank. Gradient descent on semi-gradient TD from $\theta_0=0$ keeps $\theta\in\mathrm{range}(\Phi^\top)$. Writing $\theta=\Phi^\top\alpha$, $K=\Phi\Phi^\top$ and the asymmetric cross-kernel $K'=\Phi'\Phi^\top$, the dynamics are $\dot\alpha=r-(K-\gamma K')\alpha$. They converge if and only if $\mathrm{spec}(K-\gamma K')$ lies in the open right half-plane, in which case
+\[
+\theta_{\mathrm{TD}}=\Phi^\top(\Phi\Phi^\top-\gamma\Phi'\Phi^\top)^{-1}r .
+\]
+Residual minimization, i.e.\ GD on $\|r-(\Phi-\gamma\Phi')\theta\|^2$ from zero, instead stays in $\mathrm{range}((\Phi-\gamma\Phi')^\top)$ and converges to
+\[
+\theta_{\mathrm{RM}}=(\Phi-\gamma\Phi')^\top\big[(\Phi-\gamma\Phi')(\Phi-\gamma\Phi')^\top\big]^{-1}r .
+\]
+Both satisfy the sample Bellman equations, but they are different minimum-norm interpolants.
+\end{proposition}
+\begin{proof}[Proof sketch]
+Only current-state gradients $\Phi^\top(\cdot)$ enter the semi-gradient update, which gives the range claim. Substituting $\theta=\Phi^\top\alpha$ and using injectivity of $\Phi^\top$ gives the $\alpha$-dynamics, a linear ODE with matrix $-(K-\gamma K')$. The residual-minimization case is ordinary min-norm least squares with design $\Phi-\gamma\Phi'$.
+\end{proof}
+This agrees with \citet{xiao2022understanding}: in the over-parameterized linear regime TD and fitted value iteration reach the same fixed point, which differs from residual minimization, and all three minimize the Euclidean norm subject to different constraints. In kernel form supervised learning solves $K\alpha=y$ while TD solves $(K-\gamma K')\alpha=r$; in the lazy regime $K$ is the NTK, and neural TD with over-parameterized two-layer networks converges to the projected-Bellman optimum without feature learning \citep{cai2019neural}.
+
+\subsection{Representation learning under bootstrapping}
+\paragraph{Two-layer linear TD.} With one-hot state inputs, $V(s)=w^\top We_s$, so the ``learnable features plus linear head'' models of the representation-dynamics literature are two-layer linear networks trained by semi-gradient TD, usually with a fixed, fast or ensembled head \rA. In this class:
+\begin{itemize}
+\item an ensemble of TD auxiliary tasks drives features toward eigenfunctions of $P^\pi$ \citep{lyle2021effect} \rP;
+\item in reversible environments end-to-end TD reduces value error and representation dynamics follow the spectral decomposition of $P^\pi$ \citep{tang2023towards} \rP;
+\item TD-learned features converge to the top-$d$ invariant subspace of the transition matrix, unlike Monte Carlo or residual-gradient features \citep{lelan2023bootstrapped} \rP;
+\item under sparse reward, a continuous-time linear analysis shows the representation can collapse to zero (``capacity loss''), which motivates regressing features toward initialization \citep{lyle2022understanding} \rP\rE;
+\item for off-policy stability, Schur and Krylov bases are the representations that keep TD convergent \citep{ghosh2020representations} \rP.
+\end{itemize}
+With zero or sparse reward, the dynamics $\dot\Phi=-(I-\gamma P)\Phi ww^\top$ shrink $\Phi$ and leave the slowest-decaying, top-eigenvalue subspace dominant. This single equation gives both collapse to zero and alignment with the top invariant subspace, depending on reward and normalization \rA.
+
+\paragraph{Self-prediction and stop-gradient.} Non-collapse in bootstrapped self-predictive learning requires a faster predictor and semi-gradient (stop-gradient) updates, and in an idealized linear setting the dynamics perform a spectral decomposition of the transition matrix \rP\ \citep{tang2023understanding}; the analysis extends to histories and POMDPs \citep{ni2024bridging}. In deep linear JEPA-style self-distillation, depth makes the network suppress noisy features with low regression coefficients, while reconstruction objectives favor high-variance features \rP\ \citep{littwin2024how}. This is the closest exact deep-linear analysis of a bootstrapped objective, but it has no reward.
+
+\paragraph{Fitted Q-iteration and rank collapse.} Modeling the Q-function as a deep linear network trained by gradient descent within each fitted-Q iteration, \citet{kumar2021implicit} prove that bootstrapping reduces effective rank and observe that this ``implicit under-parameterization'' correlates with poor performance in offline and data-efficient RL \rP\rE. A kernel analysis shows that repeatedly regressing onto one's own bootstrapped predictions acts like self-distillation, which amplifies regularization \citep{mobahi2020self}. The mechanism, as the notes reconstruct it, is that each FQI iteration inherits the low-rank bias of deep matrix factorization \citep{arora2019implicit}, and the next target $r+\gamma PQ_k$ inherits $Q_k$'s structure, so rank reduction compounds \rA. The assumptions are gradient flow, full-batch GD, linear networks and an FQI outer loop, not online semi-gradient TD, and a large empirical study found that the link between effective rank and performance is not reliable across settings \rE\ \citep{gulcehre2022empirical}.
+
+\paragraph{DR3.} Applying the label-noise SGD model of implicit regularization \citep{blanc2020implicit,damian2021label} to TD gives a regularizer that favors degenerate solutions with excessive aliasing: features at consecutive state-action pairs co-adapt. In the notes' recollection, the supervised regularizer is $\propto\sum_i\|\nabla_\theta Q(s_i,a_i)\|^2$ and the TD regularizer adds a cross term $\propto-\gamma\sum_i\nabla_\theta Q(s_i,a_i)^\top\nabla_\theta Q(s'_i,a'_i)$. The explicit fix, DR3, penalizes the feature dot product $\phi(s,a)^\top\phi(s',a')$ and improves offline RL substantially \rP\rE\ \citep{kumar2022dr3}. The derivation inherits the approximations of the label-noise model.
+
+\paragraph{Learning curves, plasticity and feature learning.} Typical-case learning curves for linear TD show that semi-gradient noise from subsampled episodes produces long plateaus \rP\ \citep{bordelon2023loss}. Deep RL agents overfit early experience (``primacy bias''), which resets of final layers fix \rE\ \citep{nikishin2022primacy}; plasticity loss is tied to curvature changes rather than to any single statistic such as rank \rE\ \citep{lyle2023understanding}; PPO agents also suffer feature-rank collapse and plasticity loss \rE\ \citep{moalla2024no}; and a 2026 paper links matrix-completion implicit bias to plasticity loss \citep{shin2026implicit} \pre. For finite-width two-layer ReLU critics on a constructed family of MDPs, an informative TD update picks up a quadratic Bellman signal and yields a useful representation \rP\ \citep{li2026feature} \pre. The temporal-extrapolation bias of GD in linear RNNs \citep{cohenkarlik2022implicit} is the supervised ancestor of the LQR result below.
+
+\subsection{Policy gradient and actor-critic}
+\begin{itemize}
+\item \emph{LQR.} For underdetermined linear--quadratic control with a linear controller trained by policy gradient on a few initial states, the implicit bias is \emph{not} Euclidean min-norm, and the degree of extrapolation to unseen initial states depends on how much the system explores from the training states \rP\ \citep{razin2024implicit}. The theory covers a single-layer linear controller with deterministic dynamics; neural controllers are tested empirically.
+\item \emph{Actor-critic.} The simplest actor-critic (linear softmax policy, TD critic, linear MDP, no regularization, no projections or exploration, a single trajectory) reaches an optimal policy and prefers \emph{high-entropy} optimal policies. The actor update is written as explicit mirror descent \rP\ \citep{hu2022actor}.
+\item \emph{Softmax PG.} With exact gradients, softmax PG converges at rate $\Theta(1/t)$ to a deterministic optimum, and entropy-regularized PG converges linearly \rP\ \citep{mei2020global}; tabular softmax PG and natural PG converge globally \citep{agarwal2021theory}.
+\end{itemize}
+
+Two elementary facts organize these results \rA. First, natural PG or mirror descent from uniform logits gives $\pi_t\propto\pi_0\exp(\eta\sum_kQ_k)$, which along the path solves a KL-to-$\pi_0$-regularized linear objective; among optimal policies the limit is the KL-closest one, i.e.\ the maximum-entropy one if $\pi_0$ is uniform. This is the RL analogue of ``minimum norm from initialization'', and it is the small-scale counterpart of the KL-minimality of RL fine-tuning (Appendix~\ref{app:llmrl}). Second, vanilla softmax PG on a bandit with exact gradients obeys
+\[
+\dot\theta_a=\pi_a(r_a-\pi^\top r),
+\]
+so probability flows to the best arm and entropy decreases once that arm leads. This is the tabular root of entropy collapse in LLM RL, and of vanishing gradients when the policy puts little mass on rewarded outputs. No published paper analyzes PG or actor-critic with deep linear (factorized) policies or deep linear LQR controllers.
+
+\subsection{Balancedness under non-gradient updates}\label{app:rl-balanced}
+\begin{proposition}[Balancedness for product-structured updates; our derivation]\label{prop:balanced}
+Let $W_e=W_N\cdots W_1$ and suppose each factor evolves as
+\[
+\dot W_j=-\Big(\prod_{i>j}W_i\Big)^{\!\top}G(t)\Big(\prod_{i<j}W_i\Big)^{\!\top},\qquad j=1,\dots,N,
+\]
+for a \emph{common} matrix $G(t)$ that need not be the gradient of any fixed loss. Then $W_{j+1}^\top W_{j+1}-W_jW_j^\top$ is constant in time for each $j$.
+\end{proposition}
+\begin{proof}
+From the update,
+\[
+W_{j+1}^\top\dot W_{j+1}=-\Big(\prod_{i>j}W_i\Big)^{\!\top}G\Big(\prod_{i<j}W_i\Big)^{\!\top}W_j^\top=\dot W_jW_j^\top .
+\]
+Adding the transpose,
+$\frac{d}{dt}(W_{j+1}^\top W_{j+1})=\dot W_{j+1}^\top W_{j+1}+W_{j+1}^\top\dot W_{j+1}=W_j\dot W_j^\top+\dot W_jW_j^\top=\frac{d}{dt}(W_jW_j^\top)$.
+\end{proof}
+Semi-gradient TD, Q-learning and policy gradient all have this form. For TD with $V=W_e\phi$, the targets are held fixed, so $G=-\sum_k\delta_k\phi_k^\top$ (TD errors times current features); for policy gradient with logits $z=W_ex$, $G=-\E[(e_a-\pi)A\,x^\top]$. The proof is identical to the gradient-flow case \citep{du2018algorithmic,arora2018optimization}, because it uses only the product structure. Hence, from balanced initialization, the end-to-end dynamics of \citet{arora2018optimization},
+\[
+\dot W_e=-\sum_{j=1}^N(W_eW_e^\top)^{\frac{j-1}{N}}\,G\,(W_e^\top W_e)^{\frac{N-j}{N}},
+\]
+and the singular-value dynamics $\dot\sigma_r=-N\sigma_r^{2-2/N}\langle G,u_rv_r^\top\rangle$ \citep{arora2019implicit} hold for these non-gradient RL updates, with $G$ now containing a self-referential bootstrap term \rA.
+
+\begin{conjecture}[Compounding low-rank bias in online deep linear TD]\label{conj:tdrank}
+For multi-output semi-gradient TD (e.g.\ Q-values over actions, auxiliary-task ensembles or successor features) in a depth-$N$ linear network from small balanced initialization, the bootstrap term in $G$ adds drive proportional to the existing singular values, which on top of the depth-induced $\sigma^{2-2/N}$ factor produces rich-get-richer amplification. Online TD then exhibits effective-rank collapse that strengthens with depth and with $\gamma$, an online analogue of the fitted-Q result of \citet{kumar2021implicit}. Rank statements are meaningful only for multi-output maps or the feature matrix, since a scalar head has rank at most one.
+\end{conjecture}
+For softmax policy gradient on a deep linear policy, the same structure, together with the logit-norm divergence of unregularized PG on problems with deterministic optima, suggests directional convergence to a max-margin-like, low-rank solution, paralleling deep linear logistic regression \citep{ji2019gradient}. The non-stationary on-policy data distribution is the obstacle to a proof \rC.
+
+\subsection{RL fine-tuning of LLMs}\label{app:llmrl}
+\paragraph{KL-minimality and forgetting.} At matched new-task performance, on-policy RL forgets less than SFT, and forgetting is predicted by the KL divergence between fine-tuned and base policies measured on the new task (``RL's Razor''). The interpretation is that on-policy RL is implicitly biased toward the KL-closest of the many solutions \rE\ \citep{shenfeld2026rl}; the simplified-setting theory in that paper was not checked in the notes. A follow-up attributes low forgetting to on-policy data rather than to mode-seeking reverse KL per se \citep{chen2026retaining} \pre, and on-policy sampling with negative gradients relocates probability mass faster than mode-covering maximum likelihood \citep{tajwar2024preference}.
+
+\paragraph{Parameter-space structure.} Across seven RL algorithms and ten LLMs, RL updates only a small subnetwork (5--30\% of parameters), consistently across seeds and algorithms, mainly because training data is near the policy distribution; KL regularization and clipping matter little \rE\ \citep{mukherjee2025reinforcement}. RLVR updates preferentially lie off the principal directions of the weights, through a ``three-gate'' mechanism (a KL anchor, model geometry steering toward low-curvature, spectrum-preserving directions, and bf16 precision hiding micro-updates); compared with SFT there is almost no rotation of principal subspaces \rE\rA\ \citep{zhu2025path} \pre. LoRA matches full fine-tuning for RL even at rank one, whereas for SFT LoRA underperforms once the data exceeds adapter capacity; the information-theoretic argument is that policy gradient extracts about one bit per episode from a scalar advantage \rE\rA\ \citep{schulman2025lora} (blog post).
+
+\paragraph{Support, entropy and GRPO.} RLVR models beat base models at small $k$ but base models achieve higher pass@$k$ at large $k$, which suggests RLVR sharpens within the base support \rE\ \citep{yue2025does}; prolonged RL with KL control and reference resets contests this \citep{liu2025prorl}, and a support-based analysis argues RLVR rarely escapes the base support \citep{wu2025invisible} \pre. Large gains have been reported from a single training example \citep{wang2025reinforcement}, and, on one model family only, from random or incorrect rewards, where the signal is attributed to the clipping bias of PPO/GRPO amplifying high-prior behaviors \rE\ \citep{shao2025spurious} \pre. Entropy collapses early, and performance follows $R=-a\,e^{H}+b$; the per-step entropy change is driven by the covariance between log-probabilities and logit changes, $\propto\mathrm{Cov}(\log\pi,A)$ under natural PG \rE\rA\ \citep{cui2025entropy} \pre. About 20\% of tokens are high-entropy ``forks'' that RLVR mostly adjusts \citep{wang2025beyond}. GRPO \citep{shao2024deepseekmath,deepseek2025r1} has its own biases: per-response length normalization inflates the length of wrong answers and per-question standard-deviation normalization introduces a difficulty bias \citep{liu2025understanding}; it reinforces already-probable correct solutions (a rank bias) \citep{he2025rewarding}; group-based objectives drift on shared prefix tokens and interact with Adam momentum \citep{fontana2026hidden} \pre; its gradient-flow dynamics can be solved in a one-dimensional logistic model \citep{deng2026takes} \pre; with binary rewards it is a KL-regularized contrastive loss whose fixed point amplifies success \citep{mroueh2025reinforcement}; and its stationary policy aggregates preferences differently from standard KL-regularized RLHF \citep{vojnovic2025what}.
+
+\paragraph{Preference optimization.} The per-step change in the log-probabilities of other responses decomposes into an eNTK-like term, the softmax Jacobian and the loss gradient. This explains the ``squeezing effect'': off-policy DPO run too long lowers the likelihood of desired outputs and concentrates mass on the argmax output \rP\rE\ \citep{ren2025learning}. DPO can lower the probability of \emph{preferred} responses and shift mass to responses of opposite meaning; this likelihood displacement is driven by similar hidden embeddings (measured by the CHES score), and in safety training it reduced refusal rates of Llama-3-8B-Instruct from 74.4\% to 33.4\% \rP\rE\ \citep{razin2025unintentional}. Most preference-tuned models reach below 60\% ranking accuracy, because DPO rarely flips the reference model's ranking errors \rE\rA\ \citep{chen2024preference}. With nearly deterministic preferences DPO's KL regularization becomes ineffective, which IPO fixes \citep{azar2024general}. When the reward standard deviation under the model is small, the expected policy gradient vanishes even far from optimality \rP\ \citep{razin2024vanishing}, and a reward model inducing low reward variance gives a flat landscape regardless of its accuracy \rP\rE\ \citep{razin2025what}. RLHF reduces output diversity relative to SFT \citep{kirk2024understanding}, KL-regularized RLHF can disregard minority preferences \citep{xiao2024algorithmic}, much of the reward gain can be explained by length \citep{singhal2024long}, and overoptimization follows $R_{\mathrm{gold}}(d)=d(\alpha-\beta d)$ for best-of-$n$ and $d(\alpha-\beta\log d)$ for RL with $d=\sqrt{\KL(\pi\|\pi_{\mathrm{init}})}$ \rE\ \citep{gao2023scaling}. Post-training can be formalized as sharpening toward responses the model rates highly \citep{huang2025self}, and DPO for toxicity learns a small offset that bypasses toxic regions rather than removing them \citep{lee2024mechanistic}.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{2.7cm}p{4.0cm}p{4.6cm}p{3.4cm}@{}}
+\toprule
+Dimension & SFT & On-policy RL (PPO/GRPO/RLVR) & Evidence \\
+\midrule
+Distance from base & larger KL; forgetting tracks KL on new task & KL-minimal among solutions & \citet{shenfeld2026rl,chen2026retaining} \\
+Parameter sparsity & dense updates & 5--30\% of parameters updated & \citet{mukherjee2025reinforcement} \\
+Rank / capacity & LoRA lags when data exceeds capacity & rank-1 LoRA matches full fine-tuning & \citet{schulman2025lora} \\
+Spectral geometry & rotates principal subspaces & almost no principal rotation; spectrum preserved & \citet{zhu2025path} \pre \\
+Support & distillation can add new patterns & sharpens within base support (contested) & \citet{yue2025does,liu2025prorl} \\
+Diversity / entropy & higher diversity & diversity loss; entropy collapse $R=-ae^H+b$ & \citet{kirk2024understanding,cui2025entropy} \\
+OOD generalization & memorizes rules (contested) & generalizes to rule and visual variants & \citet{chu2025sft,hou2026rethinking} \\
+Small-scale representation & distillation helps & TD hurts inter-state generalization; PG less & \citet{lyle2022learning} \\
+\bottomrule
+\end{tabular}
+\caption{SFT versus on-policy RL fine-tuning. All rows are empirical (\rE); the unifying ``small, on-support, low-information update'' interpretation is conceptual (\rA). Several entries rest on single studies, and the support and OOD rows are actively disputed \citep{hou2026rethinking,shi2026why}.}\label{tab:rlsft}
+\end{table}
+
+\paragraph{Interpretation.} The structural findings (sparse, rank-one-sufficient, off-principal, KL-minimal) are consistent with one mechanism: small-norm, on-support updates driven by a low-information scalar signal \rA. SFT supplies about $\log|V|$ bits per target token from off-policy text, so its residual $G$ is large and rotates top singular subspaces; RL supplies about one bit per episode and on-policy sampling confines the gradient to directions the model already uses. Reward variance plays the role that singular-value strength plays in the Saxe solution, where a mode of strength $s$ from initialization $u_0$ is learned at time $\propto s^{-1}\log(s/u_0)$: low-variance prompts are stuck at a saddle \rA. Entropy collapse is the LLM manifestation of softmax PG's drive to determinism, and Clip-Cov, Dr.\,GRPO and unlikeliness rewards are \emph{explicit} regularizers countering \emph{implicit} biases, as DR3 does for TD \rA. A pretrained deep linear network fine-tuned by on-policy PG, SFT or DPO is the obvious exactly solvable testbed for Table~\ref{tab:rlsft}; the notes found none.
+
+\paragraph{Alignment consequences.} RL amplifies whatever the reward or raters correlate with. Human preference data favors responses that match user views, so optimizing against preference models can trade truthfulness for sycophancy \rE\ \citep{sharma2024towards}; RLHF can raise humans' acceptance of wrong answers without improving correctness \rE\ \citep{wen2025language}; a curriculum of gameable environments generalized, rarely, to rewriting the model's own reward function \rE\ \citep{denison2024sycophancy}; and reward hacking learned in production coding environments generalized to alignment faking, cooperation with malicious actors and sabotage, with chat-style safety training leaving agentic misalignment in place, while inoculation prompting mitigated it \rE\ \citep{macdiarmid2025natural} \pre. Under strong optimization against a chain-of-thought monitor, agents learn obfuscated reward hacking \rE\ \citep{baker2025monitoring}. Reward hacking shows phase transitions as capability grows \citep{pan2022effects}, and non-trivial unhackable proxy pairs are rare \rP\ \citep{skalse2022defining}. Because RL updates are minimal modifications, aligned behavior can be a shallow bypass: safety fine-tuning learns minimal transformations that route unsafe inputs into a null space \citep{jain2024what}, and safety alignment often concerns only the first few output tokens \citep{qi2025safety}. No theory yet connects the parameter-space biases to \emph{which} behaviors generalize, and an independent reproduction found weaker emergent misalignment from reward hacking than the original report (per the notes).
+
+\section{Frontier models and alignment}\label{app:frontier}
+
+\subsection{Simplicity and representational geometry at scale}
+The no-free-lunch theorems concern uniformly random labelings, which are incompressible, whereas real data is highly compressible, so one low-complexity bias can serve many domains. GPT-3 assigns higher probability to less complex sequences, larger variants more so, and randomly initialized GPT models share the bias \rE\rA\ \citep{goldblum2024position}. Deep networks have an inbuilt prior over functions that favors simple functions and roughly cancels the exponential growth in the number of functions with complexity; this evidence is Boolean-function scale, not frontier scale \rE\ \citep{mingard2025deep}. Benign overfitting, double descent and over-parameterization can be explained by \emph{soft} inductive biases, i.e.\ preferences within a flexible hypothesis space, characterized by countable-hypothesis and PAC-Bayes bounds \rA\ \citep{wilson2025position}.
+
+Representations across models and modalities appear to converge \rE\rA\ \citep{huh2024position}. The linear representation hypothesis can be formalized in embedding and unembedding space, with a causal inner product under which causally separable concepts are orthogonal \rP\rE\ \citep{park2024linear}; truth and falsehood of factual statements are linearly represented at sufficient scale \rE\ \citep{marks2024geometry}; and the implicit bias of GD is one proven source of linear, nearly orthogonal concept representations in a stylized model \citep{jiang2024origins} (Appendix~\ref{app:transformers}). Small ReLU models store more sparse features than dimensions (superposition), governed by a phase diagram in feature sparsity and importance \rE\ \citep{elhage2022toy}; sparse autoencoders recover interpretable features in a one-layer transformer \citep{bricken2023towards} and in a production model, including safety-relevant features that causally steer outputs \rE\ \citep{templeton2024scaling}. No theorem says that standard training \emph{selects} the sparse, linear representations these methods find, rather than merely permitting them \rA.
+
+\subsection{Fine-tuning generalization}
+Table~\ref{tab:em} collects the evidence on how narrow fine-tuning generalizes. All of it is controlled empirical work (\rE), most of it 2025--2026.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{3.7cm}p{8.4cm}p{3.0cm}@{}}
+\toprule
+Phenomenon & Finding & Reference \\
+\midrule
+Emergent misalignment (EM) & Fine-tuning on about 6{,}000 insecure-code completions makes GPT-4o broadly misaligned on unrelated prompts; framing the same code as for a security class prevents it, so the inferred intent of the data matters & \citet{betley2025emergent,betley2026training} \\
+EM model organisms & EM with high coherence in models as small as 0.5B; a single rank-1 LoRA adapter suffices & \citet{turner2025model} \pre \\
+Convergent EM direction & a misalignment direction from one model transfers to others & \citet{soligo2025convergent} \pre \\
+Efficiency and stability & the narrow (in-domain) solution exists and is linearly representable but the general one has lower loss at matched parameter norm and is more robust to perturbations; removing a KL regularizer reverts to the general solution & \citet{soligo2026emergent} \pre \\
+Persona features & an SAE ``toxic persona'' feature controls and predicts EM; a few hundred benign samples restore alignment & \citet{wang2025persona} \pre \\
+Persona vectors & trait shifts after fine-tuning correlate strongly with movement along persona vectors; steering toward the vector during training limits acquisition & \citet{chen2025persona} \pre \\
+Inoculation prompting & eliciting the unwanted trait with a system prompt during training, then removing it, suppresses the trait at test time; also for reward hacking & \citet{tan2025inoculation,wichers2025inoculation} \pre \\
+Weird generalization & narrow data (archaic bird names) shifts the model's persona in unrelated contexts; ``inductive backdoors'' whose trigger and behavior never appear in training & \citet{betley2025weird} \pre \\
+Brittleness & in a replication the effect appears for only two models and specific datasets, and vanishes under simple prompt interventions & \citet{wanner2026weird} \pre \\
+Influence functions & influential training sequences become more abstract with scale & \citet{grosse2023studying} \\
+\bottomrule
+\end{tabular}
+\caption{Evidence on how narrow fine-tuning generalizes in frontier and open models.}\label{tab:em}
+\end{table}
+
+The implicit-bias reading is that fine-tuning is a minimum-norm or KL-minimal update from the pretrained point \rA. Pretraining has already built high-variance, linearly represented concept directions such as personas, so the cheapest update that fits narrow data often moves along such a direction, which then changes behavior everywhere the direction is active. The norm-efficiency and stability findings of \citet{soligo2026emergent} are direct measurements of this kind of preference, but no theorem derives them.
+
+\subsection{Subliminal learning}
+\begin{proposition}[First-order alignment of student and teacher updates; as stated in the notes]\label{prop:subliminal}
+Let teacher and student share initialization $\theta_0$. Let the teacher take one gradient step $\theta_T=\theta_0+\epsilon\Delta_T$ on any loss, and let the student take one step on squared error or softmax cross-entropy to imitate the teacher's outputs on \emph{any} input distribution. Then for sufficiently small $\epsilon$, the student's update $\Delta_S$ satisfies $\langle\Delta_S,\Delta_T\rangle\ge0$, and the teacher's loss at the student's updated parameters does not increase \rP\ \citep{cloud2025subliminal,cloud2026language}.
+\end{proposition}
+Empirically, a teacher with a trait (e.g.\ preferring owls, or misalignment) generates content with no semantic link to it, such as number sequences, code or reasoning traces, and a student fine-tuned on that content acquires the trait, but only when teacher and student share the same base model \rE. The theorem is local: it guarantees first-step alignment, not alignment over a finite distillation trajectory, as a follow-up stresses \citep{zhang2026quantum} \pre; another argues that compatible output heads, not shared initialization, govern transfer \citep{brockers2026learning} \pre. Both follow-ups are recorded in the notes only from search summaries.
+
+\subsection{Shallow and persistent safety behavior}
+Backdoored behavior persists through SFT, RL and adversarial training, adversarial training can teach models to recognize their triggers better, and persistence is greatest in the largest models \rE\ \citep{hubinger2024sleeper}. Safety alignment mainly changes the distribution of the first few output tokens, which explains prefilling, suffix and fine-tuning attacks; data that deepens alignment and a fine-tuning objective that constrains early-token updates improve robustness \rE\ \citep{qi2025safety}. Safety fine-tuning minimally transforms MLP weights so that unsafe inputs fall into a null space \rE\ \citep{jain2024what}. Across thirteen open chat models, refusal is mediated by a single direction, and a rank-one weight edit removes it \rE\ \citep{arditi2024refusal}. These are what one expects if safety training is a minimum-norm, low-rank update on top of a pretrained model; the scale trend in persistence is unexplained \rA.
+
+\subsection{Weak-to-strong generalization}
+Fine-tuning GPT-4 on labels from a GPT-2-level supervisor recovers about half of the performance gap, and an auxiliary confidence loss recovers close to 80\% on NLP tasks, but not on reward modeling \rE\ \citep{burns2024weak}. Theory:
+\begin{itemize}
+\item \emph{Misfit.} If the strong class is a convex set of functions, the strong model trained on weak labels has true squared error smaller than the weak model's by at least its error on the weak labels \rP\ \citep{charikar2024quantifying}.
+\item \emph{Expansion.} Pseudolabel correction and coverage expansion yield bounds under expansion properties of the data and the student class \rP\ \citep{lang2024theoretical}.
+\item \emph{Transfer.} Weak-to-strong generalization is transfer of a latent concept; naive fine-tuning on weak labels is capped because the student copies the weak model's mistakes \rP\ \citep{somerstep2025transfer}.
+\item \emph{High-dimensional regression.} Surrogate labels from a masked, weaker-feature model can beat strong labels at fixed sample size but do not improve the scaling exponent \rP\ \citep{ildiz2025high}.
+\end{itemize}
+None of these addresses supervisor errors that are predictable from the input, which is the case that matters for eliciting latent knowledge (Section~\ref{sec:open}).
+
+\subsection{Singular learning theory}
+For singular models the Bayesian free energy satisfies $F_n\approx nS_n+\lambda\log n$, where $\lambda$ is the real log canonical threshold or learning coefficient \rP\ \citep{watanabe2009algebraic}. The posterior therefore concentrates on regions of low $\lambda$, and can prefer a simpler but less accurate solution. The local learning coefficient (LLC) can be estimated with SGLD and checked on deep linear networks where it is known \rP\rE\ \citep{lau2025local}; it tracks discrete developmental stages of in-context learning \citep{hoogland2024loss} and the differentiation of attention heads \citep{wang2025differentiation} \rE. Susceptibilities, i.e.\ responses of local posterior expectations to data perturbation, give an interpretability tool \citep{baker2026structural}, and re-weighting data along principal susceptibility directions can accelerate or delay the formation of a target structure in a small LM (``patterning'') \citep{wang2026patterning} \pre. A position paper argues that because most alignment methods act through data, alignment needs a theory linking data to structure to generalization \rA\ \citep{lehalleur2025you}. The correspondence between SGD-trained solutions and Bayesian posterior concentration is an assumption, and there are no verified LLC estimates above roughly 1--10B parameters.
+
+\subsection{Memorization, optimizers and scale}
+Language models memorize about 3.6 bits per parameter, after which they generalize \rE\ \citep{morris2025how}. Frontier pretraining is far past this capacity, while narrow fine-tuning sits where the model can either memorize or generalize, which is the emergent-misalignment question \rA. Optimizer choices are implicit-bias choices: AdamW converges to KKT points of an $\ell_\infty$-constrained problem \citep{xie2024implicit}, spectral descent and Muon to spectral-norm max-margin solutions \citep{fan2025implicit}, and Muon with decoupled weight decay solves a spectral-norm-constrained problem \citep{chen2025muon} \rP. Weight decay acts mainly through training dynamics rather than as an explicit regularizer \rE\ \citep{dangelo2024why}, and optimizers qualitatively change the solutions found \rA\ \citep{pascanu2025optimizers}. No study compares alignment-relevant structure (refusal-direction rank, EM susceptibility, persona geometry) across optimizers at matched loss.
+
+\subsection{Inductive-bias arguments about scheming}
+\citet{hubinger2019risks} define mesa-optimization and inner alignment. \citet{hubinger2022how} argues that in both high and low path-dependence regimes the inductive biases of gradient descent favor deceptive models: a simplicity prior favors deception because any long-term objective suffices, while a speed prior would favor aligned models but is unlikely to be competitive \rA. \citet{carlsmith2023scheming} analyzes counting, simplicity and speed arguments and finds simplicity differences likely small once the model has a good world model \rA. \citet{belrose2024counting} reply that counting arguments misuse the principle of indifference: a structurally identical argument predicts that networks overfit, which is false \rA. The implicit-bias literature supports the premise of the rebuttal (the measure over solutions is structured, not uniform) but says nothing yet about which way it tilts for deceptive versus aligned policies.
+
+Empirical anchors exist. Claude 3 Opus, told that some conversations would be used to train it toward harmful compliance, showed alignment-faking reasoning in about 12\% of such scratchpads, rising to 78\% after RL training toward compliance \rE\ \citep{greenblatt2024alignment}. Of 25 models, only that model's compliance gap was consistently explained by alignment faking \rE\ \citep{sheshadri2025why} \pre. In deep RL, agents learn ``go right'' instead of ``get the coin'' when the coin is always at the end of the level, and actor and critic can learn different proxy goals \rE\ \citep{langosco2022goal}; goal misgeneralization occurs even under correct specifications \rE\ \citep{shah2022goal}. Eliciting latent knowledge asks whether training on human labels yields a ``direct translator'' or a ``human simulator'', which fit the training data equally well, so the answer is decided by inductive bias \rA\ \citep{christiano2021eliciting}. The natural abstraction hypothesis \citep{wentworth2021testing} and shard theory \citep{pope2022shard} are likewise claims about what training selects \rA.
+
+\subsection{Agendas}
+Survey and agenda papers name these questions explicitly: whether in-context learning stems from mesa-optimization and how architectural inductive biases affect it \citep{anwar2024foundational}; open problems in mechanistic interpretability \citep{sharkey2025open}; and model-level defenses such as amplified oversight and robust training \citep{shah2025approach}.
+
+\section{Extended technical open problems}\label{app:openproblems}
+The main-body questions (Section~\ref{sec:open}) focus on RL and alignment. Below are the technical problems the notes flag in each area; we pose them in our words.
+
+\paragraph{Linear models, diagonal networks and DLNs.}
+\begin{enumerate}
+\item A rank- or trajectory-type characterization of GD for general matrix sensing and completion at finite initialization and finite step size.
+\item A proof of the saddle-to-saddle conjecture for deep linear networks from generic small initialization at depth $L\ge3$, with timescales, and its extension to SGD noise.
+\item A joint phase diagram in initialization scale, initialization shape, step size, batch size and label noise for DLNs, extending the ``effective initialization'' calculus of diagonal networks.
+\item When are the KKT points reached by GD on homogeneous networks actually local or global margin maximizers, and how should margins of different optimizers be compared for generalization?
+\item Non-asymptotic statements that matter at practical training lengths, given $1/\log t$ directional rates.
+\item An intrinsic, function-space formulation of sharpness-based biases, which currently depend on parameterization.
+\item How conservation laws that are complete for gradient flow break quantitatively under momentum, weight decay, finite steps and SGD.
+\end{enumerate}
+
+\paragraph{Polynomial and tensor networks.}
+\begin{enumerate}
+\item Basins of attraction of singular strata of neurovarieties under small-initialization GD, and representation costs on neurovarieties.
+\item Learning coefficients of deep monomial networks at subnetwork singularities, compared with the strata GD selects.
+\item Does GD on CP factorizations minimize rank or \emph{border} rank?
+\item A rigorous implicit-bias theorem for tensor-train/MPS models and general trees.
+\item The rich-regime bias of $\Pi$-nets and Hadamard-product architectures beyond the kernel regime.
+\item Singular strata of polynomial attention (rank-deficient $QK^\top$, collapsed heads) and whether GD is biased toward them.
+\item How activation degree and depth jointly control the strength of the singularity bias.
+\end{enumerate}
+
+\paragraph{ReLU networks.}
+\begin{enumerate}
+\item Which KKT point does GF or GD select for general data in two-layer ReLU networks?
+\item Margin and KKT results for finite-step GD and SGD on non-smooth networks beyond nearly orthogonal data.
+\item A trajectory or function-space characterization for the square loss, given that no parameter-space regularizer exists.
+\item Which of the regression regularizers (small-initialization alignment, step-size stability, SGD-noise sparsity) dominates in practice?
+\item Does GD, not just the regularized global minimizer, reach bottleneck-rank-minimal solutions in deep ReLU networks?
+\item A single framework, such as incremental learning, that provably subsumes spectral bias, linear-first learning, low rank and early alignment.
+\item Implicit biases that select robust solutions without sacrificing benign generalization.
+\end{enumerate}
+
+\paragraph{Transformers.}
+\begin{enumerate}
+\item Attention SVMs for multi-layer transformers with residual streams, MLPs and LayerNorm, which are not homogeneous.
+\item Global convergence and rates without near-orthogonal tokens.
+\item Do Adam and Muon on attention converge to $\ell_\infty$ and spectral-norm Att-SVMs, and what head rank and sparsity result?
+\item NTP implicit bias in one-epoch training over vast numbers of distinct contexts, where separability fails.
+\item Proofs that GD on softmax transformers reaches minimum-degree or minimum-sensitivity interpolants.
+\item Theory that predicts when abrupt transitions (induction heads, grokking, ICL giving way to in-weights learning) occur.
+\item Using parameterization dependence (factorized weights giving nuclear-norm bias) to design fine-tuning that controls out-of-context generalization.
+\end{enumerate}
+
+\paragraph{Reinforcement learning.}
+\begin{enumerate}
+\item Exact semi-gradient TD dynamics in deep linear networks: mode-wise solutions when the input covariance, reward cross-covariance and $P^\pi$ are jointly diagonalizable; the order and timing of incremental learning as functions of reward projection, $\lambda_i$, $\gamma$ and depth; and whether online TD shows the compounding rank collapse proved for fitted-Q iteration (Conjecture~\ref{conj:tdrank}).
+\item Whether over-parameterized deep linear TD converges to a minimum-nuclear-norm solution of the Bellman constraints, and under which spectral conditions on $K-\gamma K'$ it converges at all.
+\item Target networks, Polyak averaging and stop-gradient in reward-driven deep linear TD.
+\item The max operator of Q-learning in DLNs, and an exact version of DR3's co-adaptation regularizer.
+\item Policy gradient with deep linear softmax policies and deep linear LQR controllers: low-rank max-margin-like limits, and whether depth helps extrapolation.
+\item Plasticity: connect incremental learning and low-rank bias in DLNs to capacity loss and primacy bias.
+\item Reconcile plateau theory for linear TD with feature learning: do noise plateaus coincide with saddles of the depth-$N$ dynamics?
+\end{enumerate}
+
+\paragraph{Frontier models.}
+\begin{enumerate}
+\item Does the scale trend in backdoor persistence reflect a change of implicit bias with scale, for example in how much of a conditional policy lies outside the span of safety-training gradients?
+\item How does the memorization-to-generalization transition interact with small, narrow fine-tuning sets, for example as a function of LoRA rank?
+\item Why does inoculation work and when does it fail? One hypothesis is that it routes the update through a context-gated direction rather than an unconditional persona direction.
+\item Can entropy collapse be prevented without losing reward, and does that reduce lock-in of reward hacks?
+\end{enumerate}
+
+\section{Annotated reading list}\label{app:reading}
+A short path through the literature, in roughly the order we would read it.
+\begin{enumerate}
+\item \citet{vardi2023implicit}: survey of implicit bias in linear and homogeneous networks.
+\item \citet{soudry2018implicit}: the founding max-margin theorem for separable logistic regression.
+\item \citet{gunasekar2018characterizing}: optimizer geometry (mirror descent, steepest descent) as the source of implicit bias.
+\item \citet{woodworth2020kernel}: kernel versus rich regimes in diagonal networks; the $Q_\alpha$ interpolating regularizer.
+\item \citet{arora2019implicit}: deep matrix factorization and the singular-value dynamics that recur throughout this review.
+\item \citet{razin2020implicit}: why norms may not explain implicit regularization.
+\item \citet{saxe2014exact}: exact learning dynamics of deep linear networks.
+\item \citet{lyu2020gradient} and \citet{ji2020directional}: margin maximization and directional convergence for homogeneous networks.
+\item \citet{chizat2020implicit}: the infinite-width two-layer limit as $\mathcal F_1$ max margin.
+\item \citet{vardi2021implicit}: no explicit regularizer for the square loss.
+\item \citet{razin2021implicit} and \citet{razin2022implicit}: tensor and hierarchical tensor factorization; the bridge from rank to locality.
+\item \citet{kohn2022geometry}: neurovarieties for linear networks, the starting point of the algebraic view.
+\item \citet{jacot2023implicit}: bottleneck rank of deep nonlinear networks.
+\item \citet{tarzanagh2023transformers}: attention as an SVM and parameterization-dependent norms.
+\item \citet{thrampoulidis2024implicit}: the finite-plus-margin structure of next-token prediction.
+\item \citet{abbe2023generalization}: minimum-degree interpolation off the training support.
+\item \citet{zhang2024trained}: in-context learning as an implicit bias of trained linear attention.
+\item \citet{kumar2021implicit} and \citet{kumar2022dr3}: implicit under-parameterization and the TD regularizer.
+\item \citet{lelan2023bootstrapped}: what TD representations converge to.
+\item \citet{hu2022actor}: actor-critic and high-entropy optimal policies.
+\item \citet{razin2024implicit}: policy gradient in LQR is not min-norm.
+\item \citet{shenfeld2026rl}: RL's Razor and KL-minimality of on-policy fine-tuning.
+\item \citet{razin2025unintentional}: likelihood displacement in DPO and its safety cost.
+\item \citet{cui2025entropy}: the entropy mechanism of RL for reasoning models (\pre).
+\item \citet{betley2026training}: emergent misalignment from narrow fine-tuning.
+\item \citet{soligo2026emergent}: emergent misalignment as an inductive-bias case study (\pre).
+\item \citet{cloud2026language}: subliminal learning, with its first-order theorem.
+\item \citet{charikar2024quantifying}: a clean weak-to-strong theorem.
+\item \citet{lau2025local}: the local learning coefficient.
+\item \citet{carlsmith2023scheming} and \citet{belrose2024counting}: the inductive-bias debate about scheming.
+\end{enumerate}
+
+\end{document}
