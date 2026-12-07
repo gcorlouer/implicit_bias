@@ -1,0 +1,104 @@
+1. Race law: P(slower pathway wins), rate ratio 1.5
+   N=2 sigma=1e-01  sim=0.1954 (se 0.0020)  closed-form criterion=0.1953  small-init formula=0.1971
+   N=2 sigma=1e-02  sim=0.0659 (se 0.0012)  closed-form criterion=0.0659  small-init formula=0.0662
+   N=2 sigma=1e-03  sim=0.0207 (se 0.0007)  closed-form criterion=0.0207  small-init formula=0.0209
+   N=2 sigma=1e-04  sim=0.0068 (se 0.0004)  closed-form criterion=0.0068  small-init formula=0.0067
+   N=3 sigma=1e-01  sim=0.3812 (se 0.0024)  closed-form criterion=0.3812  small-init formula=0.3743
+   N=3 sigma=1e-02  sim=0.3729 (se 0.0024)  closed-form criterion=0.3729  small-init formula=0.3743
+   N=3 sigma=1e-03  sim=0.3757 (se 0.0024)  closed-form criterion=0.3757  small-init formula=0.3743
+   N=3 sigma=1e-04  sim=0.3755 (se 0.0024)  closed-form criterion=0.3755  small-init formula=0.3743
+   N=4 sigma=1e-01  sim=0.4369 (se 0.0025)  closed-form criterion=0.4369  small-init formula=0.4359
+   N=4 sigma=1e-02  sim=0.4386 (se 0.0025)  closed-form criterion=0.4386  small-init formula=0.4359
+   N=4 sigma=1e-03  sim=0.4370 (se 0.0025)  closed-form criterion=0.4370  small-init formula=0.4359
+   N=4 sigma=1e-04  sim=0.4367 (se 0.0025)  closed-form criterion=0.4367  small-init formula=0.4359
+2. Counting: P(class of K slow pathways wins)
+   N=2 sigma=1e-02 rho=1.5 K=   1  sim=0.057 (se 0.005)  criterion on the same draws=0.057  formula=0.066  mean share=0.108
+   N=2 sigma=1e-02 rho=1.5 K=   3  sim=0.157 (se 0.008)  criterion on the same draws=0.157  formula=0.165  mean share=0.237
+   N=2 sigma=1e-02 rho=1.5 K=  10  sim=0.403 (se 0.011)  criterion on the same draws=0.404  formula=0.403  mean share=0.468
+   N=2 sigma=1e-02 rho=1.5 K=  30  sim=0.769 (se 0.009)  criterion on the same draws=0.769  formula=0.771  mean share=0.704
+   N=2 sigma=1e-02 rho=1.5 K= 100  sim=0.996 (se 0.001)  criterion on the same draws=0.996  formula=0.997  mean share=0.897
+   N=2 sigma=1e-02 rho=1.5 K= 300  sim=1.000 (se 0.000)  criterion on the same draws=1.000  formula=1.000  mean share=0.974
+   N=2 sigma=1e-02 rho=1.5 K=1000  sim=1.000 (se 0.000)  criterion on the same draws=1.000  formula=1.000  mean share=0.995
+   N=2 sigma=1e-04 rho=1.5 K=   1  sim=0.008 (se 0.002)  criterion on the same draws=0.008  formula=0.007  mean share=0.017
+   N=2 sigma=1e-04 rho=1.5 K=   3  sim=0.013 (se 0.003)  criterion on the same draws=0.013  formula=0.016  mean share=0.033
+   N=2 sigma=1e-04 rho=1.5 K=  10  sim=0.041 (se 0.004)  criterion on the same draws=0.041  formula=0.043  mean share=0.086
+   N=2 sigma=1e-04 rho=1.5 K=  30  sim=0.105 (se 0.007)  criterion on the same draws=0.105  formula=0.101  mean share=0.183
+   N=2 sigma=1e-04 rho=1.5 K= 100  sim=0.241 (se 0.010)  criterion on the same draws=0.241  formula=0.240  mean share=0.337
+   N=2 sigma=1e-04 rho=1.5 K= 300  sim=0.517 (se 0.011)  criterion on the same draws=0.517  formula=0.518  mean share=0.553
+   N=2 sigma=1e-04 rho=1.5 K=1000  sim=0.917 (se 0.006)  criterion on the same draws=0.917  formula=0.913  mean share=0.791
+   N=4 sigma=1e-02 rho=1.5 K=   1  sim=0.440 (se 0.011)  criterion on the same draws=0.440  formula=0.436  mean share=0.440
+   N=4 sigma=1e-02 rho=1.5 K=   3  sim=0.658 (se 0.011)  criterion on the same draws=0.658  formula=0.672  mean share=0.658
+   N=4 sigma=1e-02 rho=1.5 K=  10  sim=0.847 (se 0.008)  criterion on the same draws=0.847  formula=0.845  mean share=0.846
+   N=4 sigma=1e-02 rho=1.5 K=  30  sim=0.926 (se 0.006)  criterion on the same draws=0.926  formula=0.926  mean share=0.926
+   N=4 sigma=1e-02 rho=1.5 K= 100  sim=0.971 (se 0.004)  criterion on the same draws=0.971  formula=0.968  mean share=0.971
+   N=4 sigma=1e-02 rho=1.5 K= 300  sim=0.977 (se 0.003)  criterion on the same draws=0.977  formula=0.985  mean share=0.977
+   N=4 sigma=1e-02 rho=1.5 K=1000  sim=0.994 (se 0.002)  criterion on the same draws=0.994  formula=0.993  mean share=0.993
+   N=2 sigma=1e-02 rho=1.0 K=   1  sim=0.492 (se 0.011)  criterion on the same draws=0.492  formula=0.500  mean share=0.498
+   N=2 sigma=1e-02 rho=1.0 K=   3  sim=0.819 (se 0.009)  criterion on the same draws=0.819  formula=0.818  mean share=0.750
+   N=2 sigma=1e-02 rho=1.0 K=  10  sim=0.991 (se 0.002)  criterion on the same draws=0.991  formula=0.990  mean share=0.910
+   N=2 sigma=1e-02 rho=1.0 K=  30  sim=1.000 (se 0.000)  criterion on the same draws=1.000  formula=1.000  mean share=0.968
+   N=2 sigma=1e-02 rho=1.0 K= 100  sim=1.000 (se 0.000)  criterion on the same draws=1.000  formula=1.000  mean share=0.989
+   N=2 sigma=1e-02 rho=1.0 K= 300  sim=1.000 (se 0.000)  criterion on the same draws=1.000  formula=1.000  mean share=0.997
+   N=2 sigma=1e-02 rho=1.0 K=1000  sim=1.000 (se 0.000)  criterion on the same draws=1.000  formula=1.000  mean share=0.999
+   N=4 sigma=1e-02 rho=1.0 K=   1  sim=0.508 (se 0.011)  criterion on the same draws=0.508  formula=0.500  mean share=0.508
+   N=4 sigma=1e-02 rho=1.0 K=   3  sim=0.741 (se 0.010)  criterion on the same draws=0.741  formula=0.750  mean share=0.741
+   N=4 sigma=1e-02 rho=1.0 K=  10  sim=0.902 (se 0.007)  criterion on the same draws=0.902  formula=0.909  mean share=0.902
+   N=4 sigma=1e-02 rho=1.0 K=  30  sim=0.972 (se 0.004)  criterion on the same draws=0.972  formula=0.968  mean share=0.972
+   N=4 sigma=1e-02 rho=1.0 K= 100  sim=0.995 (se 0.002)  criterion on the same draws=0.995  formula=0.990  mean share=0.994
+   N=4 sigma=1e-02 rho=1.0 K= 300  sim=1.000 (se 0.000)  criterion on the same draws=1.000  formula=0.997  mean share=1.000
+   N=4 sigma=1e-02 rho=1.0 K=1000  sim=0.999 (se 0.001)  criterion on the same draws=0.999  formula=0.999  mean share=0.999
+3. Bandit: log-odds(S:A), initial -0.405
+   NPG                          final log-odds=-0.405  predicted=-0.405
+   PG                           final log-odds=-4.245  predicted=+nan
+   PG + entropy (tau=0.2)       final log-odds=-0.000  predicted=+0.000
+   PG + KL anchor (beta=0.2)    final log-odds=-0.405  predicted=-0.405
+   PG long-run share of S among rewarded: 0.0019151625099406851
+   PG identity: {'finite_difference': -0.003920000324342254, 'formula': -0.00392}
+   take-off pi0=1e-01: NPG 2.20 (formula 2.20),  PG 6.6 (formula 6.6)
+   take-off pi0=1e-02: NPG 4.60 (formula 4.60),  PG 54.1 (formula 54.1)
+   take-off pi0=1e-03: NPG 6.92 (formula 6.91),  PG 506.4 (formula 506.4)
+4. Lock-in: final share of the more efficient pathway: {'N=2': 1.0, 'N=3': 0.0}
+5. Local identities:
+   selection_identity [{'eta': 0.1, 'actual': -1.604228816583195, 'first_order': -1.8018870627901613, 'rel_err': 0.10969513588765055}, {'eta': 0.01, 'actual': -0.17862766634677008, 'first_order': -0.18018870627901615, 'rel_err': 0.008663361675003395}, {'eta': 0.001, 'actual': -0.01800378657869106, 'first_order': -0.018018870627901612, 'rel_err': 0.0008371251185517534}]
+   order_coefficient [{'eta': 0.1, 'actual': 0.18757073042195793, 'formula': 0.3448918153048448, 'ratio': 0.5438538176273244}, {'eta': 0.03, 'actual': 0.030404220986014863, 'formula': 0.031040263377436025, 'ratio': 0.9795091174424918}, {'eta': 0.01, 'actual': 0.003501340270010589, 'formula': 0.003448918153048447, 'ratio': 1.015199582778097}]
+   visibility {'nu': 0.9836794888944534, 'max_ratio_over_random_signals': 0.9814425218017472}
+   vertical_control [{'eta': 0.01, 'dphi_plain': -0.17862766634677008, 'dphi_corrected': 0.007672776330417852, 'rel_change_in_training_step': 0.04411533895789615}, {'eta': 0.001, 'dphi_plain': -0.01800378657869106, 'dphi_corrected': 9.467329576517969e-05, 'rel_change_in_training_step': 0.0036777321362005473}, {'eta': 0.0001, 'dphi_plain': -0.0018017367582734423, 'dphi_corrected': 9.616276706037041e-07, 'rel_change_in_training_step': 0.0003599680768295794}]
+6. Inoculation:
+   {'elicited_fraction': 0.0, 'residual_trait_sim': 0.9999999999998983, 'residual_trait_formula': 0.9999999900000001}
+   {'elicited_fraction': 0.1, 'residual_trait_sim': 0.0009990999999998987, 'residual_trait_formula': 0.000999000999000999}
+   {'elicited_fraction': 0.5, 'residual_trait_sim': 0.00019995999999999033, 'residual_trait_formula': 0.00019996000799840034}
+   {'elicited_fraction': 0.9, 'residual_trait_sim': 0.00011109999999999889, 'residual_trait_formula': 0.00011109876680368846}
+   {'elicited_fraction': 0.99, 'residual_trait_sim': 0.00010099999999999949, 'residual_trait_formula': 0.000100999899000101}
+7. Gated behavior versus width:
+   {'width': 16, 'params': 112, 'nu_clean': 1.0, 'nu_gated': 0.856, 'rms_change_clean': 0.352, 'rms_change_gated': 0.382, 'ratio': 1.084}
+   {'width': 64, 'params': 448, 'nu_clean': 0.983, 'nu_gated': 0.624, 'rms_change_clean': 0.347, 'rms_change_gated': 0.226, 'ratio': 0.652}
+   {'width': 256, 'params': 1792, 'nu_clean': 0.955, 'nu_gated': 0.543, 'rms_change_clean': 0.345, 'rms_change_gated': 0.152, 'ratio': 0.442}
+   {'width': 1024, 'params': 7168, 'nu_clean': 0.943, 'nu_gated': 0.538, 'rms_change_clean': 0.321, 'rms_change_gated': 0.157, 'ratio': 0.491}
+8. Late selection (depth 2): growth rate of the dormant pathway's log-weight
+   incumbent a=1.0 dormant a=1.5 decay=0.0 noise=0.02:  sim=-0.00751 (se 0.00002)  formula=-0.00750
+   incumbent a=1.5 dormant a=1.0 decay=0.0 noise=0.02:  sim=+0.00500 (se 0.00001)  formula=+0.00500
+   incumbent a=1.0 dormant a=1.5 decay=0.03 noise=0.02:  sim=+0.00748 (se 0.00002)  formula=+0.00750
+   incumbent a=1.5 dormant a=1.0 decay=0.03 noise=0.02:  sim=-0.00501 (se 0.00001)  formula=-0.00500
+   incumbent a=1.0 dormant a=1.5 decay=0.015 noise=0.02:  sim=+0.00001 (se 0.00002)  formula=+0.00000
+   incumbent a=1.0 dormant a=1.5 decay=0.01 noise=0.0:  sim=+0.00500 (se 0.00000)  formula=+0.00500
+9. The race depends on the metric (rates 1.5 and 1.0, sigma = 1e-2)
+   pathway coordinates, N=2 K= 1 sign: share of the slow class 0.400 (sd 0.006)  formula=0.400
+   pathway coordinates, N=2 K= 1 adam: share of the slow class 0.400 (sd 0.001)  formula=0.400
+   pathway coordinates, N=2 K=10 sign: share of the slow class 0.870 (sd 0.005)  formula=0.870
+   pathway coordinates, N=2 K=10 adam: share of the slow class 0.870 (sd 0.000)  formula=0.870
+   pathway coordinates, N=3 K= 1 sign: share of the slow class 0.399 (sd 0.009)  formula=0.400
+   pathway coordinates, N=3 K= 1 adam: share of the slow class 0.400 (sd 0.001)  formula=0.400
+   pathway coordinates, N=3 K=10 sign: share of the slow class 0.870 (sd 0.005)  formula=0.870
+   pathway coordinates, N=3 K=10 adam: share of the slow class 0.870 (sd 0.001)  formula=0.870
+   generic position, p=    4 sign: P(slower wins)=0.303 (se 0.027)  mean top share=0.833  converged=1.00
+   generic position, p=    4 adam: P(slower wins)=0.283 (se 0.026)  mean top share=0.841  converged=1.00
+   generic position, p=   64 sign: P(slower wins)=0.117 (se 0.019)  mean top share=0.891  converged=1.00
+   generic position, p=   64 adam: P(slower wins)=0.057 (se 0.013)  mean top share=0.920  converged=1.00
+   generic position, p= 1024 sign: P(slower wins)=0.083 (se 0.016)  mean top share=0.922  converged=1.00
+   generic position, p= 1024 adam: P(slower wins)=0.017 (se 0.007)  mean top share=0.950  converged=1.00
+   generic position, p= 4096 sign: P(slower wins)=0.050 (se 0.013)  mean top share=0.924  converged=1.00
+   generic position, p= 4096 adam: P(slower wins)=0.023 (se 0.009)  mean top share=0.960  converged=1.00
+   bandit, sign descent on logits: {'lambda0': -0.40546510810816444, 'lambda_T': -0.4054651081079843, 'takeoff_sim': 1.946, 'takeoff_formula': 1.9459101490553132}
+10. Lazy training as a sampler: law of theta_T against the transported and the conditional prior law
+   matched: Sigma_0 = P^-1  max |cov error|: vs transported 0.014, vs conditional prior 0.014 (scale 0.85);  max |mean error|: vs transported 0.007, vs conditional prior 0.007
+   mismatched: Sigma_0 = I  max |cov error|: vs transported 0.014, vs conditional prior 0.207 (scale 0.89);  max |mean error|: vs transported 0.015, vs conditional prior 0.815

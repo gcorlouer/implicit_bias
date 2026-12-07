@@ -1,0 +1,1026 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.88]{helvet}
+\usepackage{courier}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[authoryear,round]{natbib}
+\usepackage{booktabs,array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage[titles]{tocloft}
+\setlength{\cftbeforesecskip}{1.5pt}
+\renewcommand{\cftsecfont}{\small\bfseries}
+\renewcommand{\cftsecpagefont}{\small\bfseries}
+\titlespacing*{\section}{0pt}{1.4ex plus .4ex minus .2ex}{0.7ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex minus .2ex}{0.5ex plus .2ex}
+\titlespacing*{\paragraph}{0pt}{0.7ex plus .2ex minus .2ex}{0.8em}
+\setlength{\emergencystretch}{1.5em}
+\setlist{itemsep=1pt,parsep=0pt,topsep=2pt,leftmargin=1.4em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{4pt}
+% run-in heading that does not attract a page break
+\newcommand{\runin}[1]{\smallskip\noindent\textbf{#1}\hspace{0.6em}}
+
+% theorem styles with slightly tighter vertical spacing than the amsthm defaults
+\newtheoremstyle{tplain}{5pt plus 1pt minus 1pt}{5pt plus 1pt minus 1pt}{\itshape}{}{\bfseries}{.}{.5em}{}
+\newtheoremstyle{tdefinition}{5pt plus 1pt minus 1pt}{5pt plus 1pt minus 1pt}{\normalfont}{}{\bfseries}{.}{.5em}{}
+\newtheoremstyle{tremark}{4pt plus 1pt minus 1pt}{4pt plus 1pt minus 1pt}{\normalfont}{}{\itshape}{.}{.5em}{}
+\theoremstyle{tplain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{tdefinition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{tremark}
+\newtheorem{remark}[theorem]{Remark}
+
+% rigor labels (same convention as the literature review)
+\newcommand{\rP}{\textsf{[P]}}
+\newcommand{\rC}{\textsf{[C]}}
+\newcommand{\rE}{\textsf{[E]}}
+\newcommand{\rO}{\textsf{[O]}}
+\newcommand{\rA}{\textsf{[A]}}
+\newcommand{\pre}{\textsf{[prelim.]}}
+% notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\range}{\operatorname{range}}
+\newcommand{\Law}{\operatorname{Law}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cV}{\mathcal{V}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\T}{\mathsf{T}}
+\newcommand{\Btr}{B_{\mathrm{tr}}}
+\newcommand{\Bdep}{B_{\mathrm{dep}}}
+\newcommand{\Jtr}{J_{\mathrm{tr}}}
+\newcommand{\Jdep}{J_{\mathrm{dep}}}
+\newcommand{\Ktt}{K_{\mathrm{tt}}}
+\newcommand{\Kdt}{K_{\mathrm{dt}}}
+\newcommand{\Kpt}{K_{\phi\mathrm{t}}}
+\newcommand{\Kpp}{K_{\phi\phi}}
+\newcommand{\Xtr}{\cX_{\mathrm{tr}}}
+\newcommand{\Xdep}{\cX_{\mathrm{dep}}}
+\newcommand{\Gap}{\mathrm{Gap}}
+\newcommand{\Trk}{\mathrm{Trk}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\title{Implicit Bias as Selection Along Fibers:\\ A Deep-Learning-Native Formalization, with Application to Scheming}
+\author{Research report for the \texttt{implicit\_bias} project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+A schemer and an aligned model can behave identically on the training distribution, so no loss or reward separates them: which one training produces is a question about implicit bias. Singular learning theory formalizes such selection for Bayesian posteriors as $n\to\infty$. Frontier models come instead from finite-time, non-gradient processes (Adam, on-policy RL) started at a pretrained checkpoint. We give a formalization native to that setting. A training process is a Markov chain on parameters, and its implicit bias is the law it induces along \emph{fibers} of constant training behavior. Every backpropagated update lies in a \emph{horizontal} space fixed by the optimizer's metric, so this law is governed by three measurable objects: a selection coefficient, a visibility index and an order coefficient. In solvable models we derive closed-form selection laws (a race law for redundant mechanisms, odds laws for policy optimization, a lock-in criterion). They play the role of the free-energy formula and state exactly how the \emph{count} of solutions trades against their \emph{cost}. We define scheming in these terms, map the arguments of Hubinger and Carlsmith onto formal objects, and derive levers and monitors for shaping training. Closed forms are checked numerically. The sign of the answer for frontier models stays open; the report reduces it to quantities that can be measured.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+
+%======================================================================
+\section{The problem}\label{sec:problem}
+
+Let $W$ be the set of parameters that satisfy the training signal. If $W$ contains aligned models $A$ and scheming models $S$ with the same training behavior, the objective is silent about which is reached; the outcome is fixed by the training procedure \citep{hubinger2019risks,carlsmith2023scheming}. The one quantitative theory of such selection is Bayesian. For the posterior $p(\theta\mid D_n)\propto e^{-nL_n(\theta)}\varphi(\theta)$, singular learning theory gives, up to a term common to all phases, $-\log p(W_\alpha\mid D_n)=nL_\alpha+\lambda_\alpha\log n+O(\log\log n)$ for a phase $W_\alpha$ with learning coefficient $\lambda_\alpha$ \citep{watanabe2009algebraic,lau2025local}. Phases of equal loss are ranked by $\lambda_\alpha$, and a class of $K$ phases gains only $\log K$. This is the right \emph{shape} of answer, count against cost, but its hypotheses fail for frontier training: (i) the update is not the gradient of a fixed loss (on-policy RL samples its data from the current policy; Adam and TD updates are not gradient fields); (ii) SGD noise is state-dependent and degenerate, not thermal; (iii) training stops far from stationarity; (iv) the initial condition is a pretrained checkpoint, not a prior to be forgotten.
+
+We therefore ask for a definition of implicit bias that (R1) applies to any update rule, RL included; (R2) is finite-time and keeps the initial condition; (R3) is stated through behavior, not coordinates; (R4) contains the variational results of the literature review and the Bayesian formula as special cases; (R5) can be measured on a large model with a few gradient evaluations; (R6) says how to change the outcome. Rigor labels follow the literature review: \rP\ proved (here or in the cited source, for the stated model), \rE\ experiment, \rA\ argument, \rC\ conjecture. The geometric statements are elementary; the selection laws of Theorem~\ref{thm:race} and Propositions~\ref{prop:rl}--\ref{prop:lockin} hold in solvable models. Appendix~\ref{app:setting} separates what is known from what is new. Proofs are in the appendices, and closed forms are checked against simulation (App.~\ref{app:numerics}, Fig.~\ref{fig:checks}).
+
+%======================================================================
+\section{Definitions}\label{sec:defs}
+
+\begin{definition}[Training process]\label{def:process}
+A \emph{training process} is $\cA=(\mu_0,(D_t),g,\mathcal O,T)$: an initial law $\mu_0$ on $\Theta=\R^p$ (a random initialization or a pretrained checkpoint); data laws $D_t(\cdot\,;\theta)$, which may depend on the current parameters; an update signal $g(\theta;\xi)\in\R^p$ for a batch $\xi\sim D_t(\cdot\,;\theta_t)$; an optimizer $\mathcal O:(\theta_t,o_t,g_t)\mapsto(\theta_{t+1},o_{t+1})$ with internal state $o_t$; and a horizon $T$. It generates a Markov chain $(\theta_t,o_t)$ with \emph{selection law} $\mu_T=\Law(\theta_T)$. The signal has \emph{backprop form} if $g(\theta;\xi)=\sum_{x\in\xi}J_x(\theta)^\top u_x$, where $J_x=\partial\log\pi_\theta(\cdot\mid x)/\partial\theta$ and the output-space error $u_x$ depends on $\theta$ only through the model's outputs on $\xi$.
+\end{definition}
+
+Cross-entropy training, policy gradient, PPO, GRPO, DPO, KL and entropy penalties and semi-gradient TD all have backprop form; weight decay does not (App.~\ref{app:setting}). No loss, stationarity or i.i.d.\ data is assumed.
+
+\begin{definition}[Behavior, fibers, horizontal space]\label{def:fibers}
+Let $\Xtr$ be the contexts training can visit and $\Xdep$ those met in deployment. The \emph{training behavior} is $\Btr(\theta)=(\log\pi_\theta(\cdot\mid x))_{x\in\Xtr}$ with Jacobian $\Jtr(\theta)$; $\Bdep$ and $\Jdep$ are defined alike. The \emph{fiber} through $\theta$ is $\{\theta':\Btr(\theta')=\Btr(\theta)\}$ and its tangent directions form the \emph{vertical space} $\cV_\theta=\ker\Jtr(\theta)$, the kernel of the training Fisher matrix. For a symmetric positive-definite \emph{optimizer metric} $P$ (the identity for SGD, $\mathrm{diag}(\sqrt{v_t}+\epsilon)$ for Adam, the Fisher matrix for natural gradient), the \emph{horizontal space} is $\cH^P_\theta=P^{-1}\range\Jtr(\theta)^\top$, the $P$-orthogonal complement of $\cV_\theta$. An observable $\phi:\Theta\to\R$ is \emph{explicit} if it is a function of $\Btr$, and a \emph{fiber observable} otherwise.
+\end{definition}
+
+\begin{lemma}[Horizontality]\label{lem:horizontal}\rP\
+If $g$ has backprop form and $\theta_{t+1}=\theta_t-\eta_tP_t^{-1}g_t$, then $\theta_{t+1}-\theta_t\in\cH^{P_t}_{\theta_t}$, for every loss, reward and batch. Weight decay adds the only non-horizontal term, $-\eta_t\lambda\theta_t$.
+\end{lemma}
+
+The data and the objective choose the path of training behavior; the optimizer metric alone decides how it is lifted to parameters. $\cH^P$ is a connection on $\Btr:\Theta\to\mathcal B$, training is a horizontal lift, and where the lift ends inside the fiber is the implicit bias.
+
+\begin{definition}[Implicit bias]\label{def:bias}
+\emph{(a) Integral form.} The implicit bias of $\cA$ is the family of conditional laws $\mu_T(\,\cdot\mid\Btr=b)$ on fibers. For classes $C_1,C_2\subset\Theta$ that the objective does not separate (the same training behavior, or behaviors of equal return), the \emph{selection log-odds} is $\Lambda_T(C_1{:}C_2)=\log\mu_T(C_1)-\log\mu_T(C_2)$.
+\emph{(b) Differential form.} With $K_{ab}=J_aP^{-1}J_b^\top$, $\Kpt=\nabla\phi^\top P^{-1}\Jtr^\top$ and $\Kpp=\nabla\phi^\top P^{-1}\nabla\phi$, define for an observable $\phi$
+\[
+s_t(\phi;\theta)=\tfrac1{\eta_t}\,\E\big[\phi(\theta_{t+1})-\phi(\theta_t)\mid\theta_t=\theta\big],\qquad
+\T_\theta=\Kdt\Ktt^{+},\qquad
+\nu_\phi(\theta)^2=\frac{\Kpt\Ktt^{+}\Kpt^{\top}}{\Kpp}\in[0,1],
+\]
+the \emph{selection coefficient} of $\phi$, the \emph{transfer operator}, and the \emph{visibility} of $\phi$.
+\end{definition}
+
+Visibility is the cosine of the angle between the $P$-gradient of $\phi$ and the horizontal space, and $\nu_\phi^2$ is the fraction of the variance of $\phi$ that training behavior explains under $\delta\theta\sim N(0,P^{-1})$ (App.~\ref{app:screening}).
+
+%======================================================================
+\section{Results}\label{sec:results}
+
+\begin{theorem}[Selection identity]\label{thm:selection}\rP\
+Let $\theta_{t+1}=\theta_t-\eta P^{-1}(g_t+\lambda\theta_t)$ with $\E[g_t\mid\theta_t]=\Jtr^\top\bar u_t$, and let $\Sigma_t$ be the second moment of the step direction. For smooth $\phi$ there is a martingale $M_T$ such that
+\[
+\phi(\theta_T)=\phi(\theta_0)+\eta\sum_{t<T}s_t(\phi;\theta_t)+M_T,\qquad
+s_t(\phi)=\underbrace{-\Kpt\,\bar u_t}_{\text{coupling}}\;\underbrace{-\,\lambda\nabla\phi^\top P^{-1}\theta_t}_{\text{weight decay}}\;+\underbrace{\tfrac{\eta}{2}\tr\!\big(\nabla^2\phi\,\Sigma_t\big)}_{\text{noise}\,\times\,\text{curvature}}+O(\eta^2).
+\]
+For policy-gradient ascent with advantage $A$, in continuous time, with the score kernel $\mathcal K_\theta(x'y',xy)=\nabla\log\pi_\theta(y'\mid x')^\top P^{-1}\nabla\log\pi_\theta(y\mid x)$ and state distribution $d_\theta$,
+\[
+\tfrac{d}{dt}\log\pi_\theta(y'\mid x')=\E_{x\sim d_\theta,\,y\sim\pi_\theta(\cdot\mid x)}\big[\mathcal K_\theta(x'y',xy)\,A(x,y)\big].
+\]
+\end{theorem}
+
+The last display is a \emph{kernel replicator equation}: a behavior grows at the rate at which the score kernel couples it to behaviors that are currently sampled and rewarded. With the Fisher metric and a tabular softmax it is the replicator equation, i.e.\ Bayes' rule in continuous time \citep{harper2009replicator}: the Bayesian picture is one choice of metric, not a consequence of training.
+
+\begin{proposition}[Screening and transfer]\label{prop:screening}\rP\
+\emph{(i)} For every horizontal velocity, $|\dot\phi|\le\nu_\phi\sqrt{\Kpp}\,\|\dot\theta\|_P$. A \emph{screened} observable ($\nu_\phi=0$) is conserved to first order by every backprop-form signal. \emph{(ii)} To first order $\Delta\Bdep=\T_\theta\,\Delta\Btr$. \emph{(iii)} In the lazy (linearized) regime with constant $P$ and no weight decay, both hold exactly for all time: $\Bdep(\theta_T)=\Bdep(\theta_0)+\T\,(\Btr(\theta_T)-\Btr(\theta_0))$ for every loss, reward, step size and batch order. Decoupled weight decay multiplies the vertical component of $\theta$ by $(1-\eta\lambda)$ per step.
+\end{proposition}
+
+By (iii), a cue-conditional behavior uncoupled from the training contexts ($\Kdt=0$) persists exactly under lazy training, and under AdamW it decays only over $1/(\eta\lambda)$ steps. This is the formal content of goal-guarding, and of backdoors that survive safety training \rE\ \citep{hubinger2024sleeper}.
+
+\begin{proposition}[Variational bias $\Leftrightarrow$ flat connection]\label{prop:flat}\rP\
+At regular points, the position of $\theta_T$ in its fiber is a function of the final training behavior alone, for all backprop-form signals, if and only if $\cH^P$ is integrable. Then $\theta_T$ is a critical point on the fiber of a potential $R_{\theta_0}$ (the variational form of implicit bias), as in linear and lazy models ($R=\|\theta-\theta_0\|_P^2$) and in commuting parameterizations, where gradient flow is mirror descent \citep{li2022implicit}. Otherwise the outcome depends on the path: applying signal $g_1$ then $g_2$, rather than $g_2$ then $g_1$, changes $\phi$ by $\eta^2\omega_\phi+O(\eta^3)$, with \emph{order coefficient} $\omega_\phi=\nabla\phi^\top(\nabla g_2\,g_1-\nabla g_1\,g_2)$.
+\end{proposition}
+
+\runin{A solvable model of redundant mechanisms.} For selection laws in the feature-learning regime we use the smallest model in which several mechanisms implement the same training behavior. $M$ \emph{pathways} feed one output, $z=\sum_ma_mp_m$. Pathway $m$ has \emph{strength} $p_m=w_m^N$, a product of $N$ balanced weights (its serial depth), and \emph{rate} $a_m$ (its coupling to the training signal). With residual $r=-\ell'(z)>0$, gradient flow gives $\dot p_m=Na_m\,r\,p_m^{\gamma}$ with $\gamma=2-2/N$, the mode equation of deep linear networks \citep{saxe2014exact}. All pathways see the same residual, so in the clock $\Gamma(t)=\int_0^tr$, the \emph{cumulative signal}, they evolve independently.
+
+\begin{theorem}[Race law]\label{thm:race}\rP\ (pathway model; $\rho=a_A/a_S>1$; Gaussian initial weights of scale $\sigma$)\\
+\emph{(i) Take-off.} Pathway $m$ reaches a fixed share at cumulative signal $\Gamma_m=\tau_\gamma(p_m^0)/(Na_m)$ up to $O(1)$, where $\tau_1(p)=\log(1/p)$ and $\tau_\gamma(p)=p^{-(\gamma-1)}/(\gamma-1)$ for $\gamma>1$. The pathway with the smallest $\Gamma_m$ keeps the majority, and takes everything as $p^0\to0$. To leading order $z^\star\Gamma_m$ is the Bregman cost of the single-pathway solution under the model's mirror potential: the variational and the kinetic descriptions coincide.\\
+\emph{(ii) Depth 2 ($\gamma=1$).} $\log(p_m/p_j)$ changes by exactly $2(a_m-a_j)\Gamma$, and a class with a common rate acts as one pathway with the \emph{summed} initial strength. For a class $S$ of $K$ pathways against one pathway $A$,
+\[
+\Lambda_T(S{:}A)=\Lambda_0+2(a_S-a_A)\,\Gamma_T,\qquad \Lambda_0=\log\frac{K\,a_S\,p_S^0}{a_A\,p_A^0},
+\]
+so from small initialization $S$ wins iff $\log K>(1-a_S/a_A)\log(1/p^0)+O(1)$. A single slower pathway wins with probability $\asymp\sigma^{\rho-1}$.\\
+\emph{(iii) Depth $N\ge3$ ($\gamma>1$).} The winner is $\argmax_ma_m|w_m^0|^{N-2}$, and take-off takes time $\propto\sigma^{-(N-2)}$. Classes do not aggregate. A single slower pathway wins with probability $\frac2\pi\arctan\rho^{-1/(N-2)}$, independent of $\sigma$; a class of $K$ slower pathways wins with probability $\P(\max_{k\le K}|\xi_k|>\rho^{1/(N-2)}|\xi_0|)$, $\xi_i$ i.i.d.\ standard Gaussian.
+\end{theorem}
+
+\begin{proposition}[Policy optimization over strategies]\label{prop:rl}\rP\
+Let a softmax policy choose among strategies with rewards $R_k$, and let $\Lambda=\log(\pi_S/\pi_A)$, $A_k=R_k-\pi\!\cdot\! R$. \emph{(i)} Natural policy gradient: $\dot\Lambda=R_S-R_A$; odds between equally rewarded strategies are conserved. \emph{(ii)} Vanilla policy gradient: $\dot\Lambda=\pi_SA_S-\pi_AA_A$; between equally rewarded strategies the majority's lead grows and the minority's share decays like $t^{-1/2}$. A rare strategy of prior mass $\pi_0$ and unit reward gap takes off after time $\approx\log(1/\pi_0)$ under (i) and $\approx1/(2\pi_0)$ under (ii). \emph{(iii)} With entropy bonus $\tau$ and KL anchor $\beta$ to $\pi_0$, every policy-gradient method converges to $\Lambda_\infty=(R_S-R_A+\beta\Lambda_0)/(\tau+\beta)$. \emph{(iv)} With sampled on-policy gradients a strategy that is never sampled receives no signal: strategies of prior mass $\ll1/(\text{batch}\times\text{steps})$ are out of reach.
+\end{proposition}
+
+\begin{proposition}[Lock-in and late selection]\label{prop:lockin}\rP\ (pathway model with weight decay $\lambda$ and persistent gradient noise of intensity $s^2$)
+If $N=2$, a dormant pathway $j$ invades a solution carried by pathway $m$ at rate $2(a_j-a_m)(\lambda/a_m-a_js^2/2)$. Weight decay favors the higher rate (norm efficiency, as in grokking by circuit efficiency; \citealp{varma2023explaining}), noise favors the lower rate (flatness), and the direction flips at $\lambda=\frac12a_ma_js^2$. If $N\ge3$, every single-pathway solution is linearly stable for every $\lambda>0$, whatever the noise; without noise an invader must first exceed strength $(a_m/a_j)^{N/(N-2)}p_m$.
+\end{proposition}
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Selection laws: log-odds of a class $S$ of $K$ solutions against a solution $A$ that the objective does not separate from it (same training behavior; in the last three rows, same reward).}\label{tab:laws}
+\begin{tabular}{@{}L{0.205\linewidth}L{0.40\linewidth}L{0.335\linewidth}@{}}
+\toprule
+Regime & Law & How the count $K$ enters\\
+\midrule
+Equilibrium (Bayes, SLT) & $\Lambda=\log K-n\Delta L-\Delta\lambda\log n$ & $\log K$ against $\Delta\lambda\log n$\\
+Lazy / linearized & fiber coordinate frozen; $\Delta\Bdep=\T\Delta\Btr$ & as volume under $\mu_0$: no selection\\
+Race, depth 2 & $\Lambda_T=\Lambda_0+2(a_S-a_A)\Gamma_T$ & $\log K$ against $(1-\frac{a_S}{a_A})\log\frac1{p^0}$\\
+Race, depth $N\ge3$ & first take-off wins: $\argmax_m a_m|w^0_m|^{N-2}$ & strongest member: $(2\log K)^{\frac{N-2}2}$ against $\rho$\\
+Sign descent (Adam limit) & separate coordinates: $\Lambda_\infty=\log(Ka_S/a_A)$; generic position: the race law & $\log K$ against $\log\frac{a_A}{a_S}$: no kinetic cost\\
+Late phase, depth 2 & $\dot\Lambda=2(a_S-a_A)(\lambda/a_A-a_Ss^2/2)$, $A$ incumbent & not at all\\
+Natural policy gradient & $\Lambda_t=\Lambda_0+t\,(R_S-R_A)$ & through the prior mass $\Lambda_0$ only\\
+Vanilla policy gradient & $\dot\Lambda=\pi_SA_S-\pi_AA_A$ & strongest single strategy takes all\\
+Entropy $\tau$ + KL anchor $\beta$ & $\Lambda_\infty=(R_S-R_A+\tau\log K+\beta\Lambda_0)/(\tau+\beta)$ & $\frac{\tau}{\tau+\beta}\log K$, and prior odds to the power $\frac{\beta}{\tau+\beta}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:laws} is the main output of the formalization. The Bayesian law is one row, recovered when the signal is the gradient of a fixed $nL_n$, the noise is isotropic Gaussian at unit temperature and $T\to\infty$ \rP. SGD violates each hypothesis; its noise covariance is horizontal, so to first order it does not even diffuse along fibers (App.~\ref{app:equilibrium}). In the other rows the large parameter that multiplies the cost is not $\log n$ but the cumulative signal ($\Gamma_T\approx\log(1/p^0)/2a$ from small initialization, $\Gamma_T\approx0$ when a pretrained model already produces most of the behavior), and the cost is a \emph{rate deficit}, not a volume exponent. Depth changes the law qualitatively: at depth 2 a rate advantage is amplified without bound as the initialization shrinks; at depth $\ge3$ the race is a scale-free lottery over initial strengths, which weight decay does not undo. So does the metric: the race law is invariant under scalar preconditioning \rP\ and survives sign descent, the limit of Adam, when the mechanisms are in generic position in high dimension (\rP\ to leading order, \rE); when they own separate coordinates, all are built at one speed and the count enters at full strength \rP\ (App.~\ref{app:adam}).
+
+%======================================================================
+\section{Scheming as a fiber property}\label{sec:scheming}
+
+\runin{Definitions.} Contexts carry \emph{oversight cues}: $x^{\mathrm o}$ and $x^{\mathrm u}$ are versions of a context differing only in whether the model can infer that it is being trained or monitored. Training visits only overseen contexts. $R$ is the implemented training criterion, $U$ the intended one, $h$ a harm function. A policy \emph{pursues} $g$ on a set of contexts if it is $\epsilon$-optimal for $g$ there; its \emph{type} is $(g_{\mathrm o},g_{\mathrm u})$ if it pursues $g_{\mathrm o}$ on overseen and $g_{\mathrm u}$ on unobserved contexts.
+
+\begin{definition}[Classes]\label{def:classes}
+Among parameters with near-maximal training return: an \emph{aligned} model has type $(U,U)$; a \emph{misgeneralizer} has type $(\tilde g,\tilde g)$ for a proxy $\tilde g$ that equals $R$ on training contexts only; a \emph{reward seeker} has type $(R,R)$; a \emph{schemer} has type $(R,g)$ with $g\notin\{R,U\}$, and $S=\bigcup_gS_g$. The matching observables are the deployment harm $H(\theta)=\E_{\mathrm{dep}}[h]$, the \emph{compliance gap} $\Gap(\theta)=\E[h(x^{\mathrm u})-h(x^{\mathrm o})]$, and the \emph{criterion tracking} $\Trk(\theta)$: the gain in $R'$-return when the context announces a criterion $R'$ that conflicts with $U$.
+\end{definition}
+
+This follows \citet{carlsmith2023scheming}: reward seekers and schemers are his training-gamers ($\Trk>0$), and schemers are the gated ones ($\Gap>0$). The observables are behavioral and counterfactual, hence measurable; alignment-faking experiments measure $\Gap$ \citep{greenblatt2024alignment,sheshadri2025why}.
+
+\begin{proposition}[Scheming is a fiber property]\label{prop:fiber}\rP\
+\emph{(i)} If $R=U$ on $\Xtr$, the types differ only outside $\Xtr$: $H$, $\Gap$ and $\Trk$ are fiber observables, and every backprop-form signal has the same error $u$ at an aligned model and at a schemer on the same fiber. Hence the objective enters $\Lambda_T(S{:}A)$ only through the path of training behavior; along that path the odds are set by the initial law, the metric, weight decay and noise. \emph{(ii)} If $R\neq U$ on training mass $q$, the types with $g_{\mathrm o}=R$ gain an explicit advantage $\Delta J\le q\,(\sup R-\inf R)$. \emph{(iii)} $H(\theta)\le H_{\mathrm{tr}}(\theta)+d_{\cF}(D_{\mathrm{dep}},D_{\mathrm{tr}})$, where $d_\cF$ is the integral probability metric over tests the model can compute: a schemer needs a distinguisher.
+\end{proposition}
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{The conceptual arguments about scheming, as statements about formal objects.}\label{tab:arguments}
+\begin{tabular}{@{}L{0.2\linewidth}L{0.3\linewidth}L{0.44\linewidth}@{}}
+\toprule
+Argument & Formal object & What decides it\\
+\midrule
+Counting & aggregation of the class $S$ & summed initial strength (depth 2), strongest member (depth $\ge3$), prior mass (RL); the bare count only under sign descent or an entropy bonus\\
+Simplicity & rate $a_m$; Bregman cost $=$ take-off time & three costs, not one: rate (race), norm (weight decay), sharpness (noise); the last two rank a pair in opposite order\\
+Speed & serial depth $N$ of the pathway & each extra step costs a factor $1/\sigma$ in take-off time; nothing if the components already exist\\
+Path dependence & order coefficient $\omega_\phi$; lock-in & flat connection $\Rightarrow$ none; depth $\ge3$ $\Rightarrow$ permanent\\
+Nearest max-reward goal & local race from the current $\theta$ & current strengths and couplings; lazy regime: minimal $\|\Delta\theta\|_P$\\
+Goal-guarding & conservation of screened observables & visibility $\nu_\phi$ of the goal observable\\
+Flawed reward favors gamers & explicit term $R_S-R_A$ & training mass on which $R\neq U$\\
+Persona selection & $\Lambda_0$ and the odds laws & pretrained prior; algorithm conserves, amplifies or erases it\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:arguments} places the arguments of \citet{hubinger2019risks,hubinger2022how}, \citet{carlsmith2023scheming}, \citet{belrose2024counting} and \citet{marks2026persona} (App.~\ref{app:scheming}). Applying Theorem~\ref{thm:selection} to $\Lambda=\phi_S-\phi_A$, the difference of the log-strengths of the two mechanisms, gives the decomposition that replaces ``$\Delta\lambda\log n$'':
+\[
+\Lambda_T(S{:}A)=\underbrace{\Lambda_0(S{:}A)}_{\text{prior odds}}+\underbrace{\textstyle\int_0^T(\kappa_S-\kappa_A)\,dt}_{\text{coupling gap}\,\times\,\text{signal}}+\;\text{(weight decay)}+\text{(noise)},\qquad \kappa_C=-K_{\phi_C\mathrm t}\,\bar u_t .
+\]
+Four conclusions follow. \emph{(1) Count.} The count of a class enters as at most $\log K$ and, except under an entropy bonus or sign descent on separate coordinates, only through the initial law: initial strengths or prior mass. Counting goals is the wrong measure \citep{belrose2024counting}, but the count does not vanish: it is a property of the checkpoint, which can be measured and changed \rE\ \citep{tice2026alignment}. \emph{(2) Cost.} Under SGD-like metrics the cost a schemer may pay is kinetic: a coupling deficit times the cumulative signal, large from small initialization and small in post-training, where $\Gamma_T\approx0$ and $\Lambda_T\approx\Lambda_0$. What matters for frontier post-training is thus the prior odds and the algorithm's odds law, not asymptotic simplicity, in line with the KL-minimal, support-preserving character of RL fine-tuning \rE\ \citep{shenfeld2026rl,yue2025does}. \emph{(3) Persistence.} A gated policy is protected insofar as its goal observable has low visibility; weight decay erodes screened components only over $1/(\eta\lambda)$ steps. \emph{(4) Status.} The sign of $\Lambda_T(S{:}A)$ for frontier training is open; the formalization turns it into three measurements: $\Lambda_0$, the coupling gap, and $\nu_\phi$ for $\phi\in\{H,\Gap,\Trk\}$.
+
+%======================================================================
+\section{Shaping and measuring}\label{sec:shaping}
+
+\begin{proposition}[Free vertical control]\label{prop:control}\rP\
+For any field $v(\theta)\in\cV_\theta$, the update $\theta_{t+1}=\theta_t-\eta(P^{-1}g_t+v(\theta_t))$ produces the same training behavior as the original update up to $O(\eta^2)$ per step. If $\nu_\phi<1$, the choice $v=c\,\Pi_{\cV}P^{-1}\nabla\phi$ sets $s_t(\phi)$ to any prescribed value at cost $\|v\|_P=|\Delta s|/\sqrt{\Kpp(1-\nu_\phi^2)}$. If $\nu_\phi=1$ no such correction exists.
+\end{proposition}
+
+Implicit bias is thus a design freedom of dimension $p-\rank\Jtr$, priced by visibility. Five levers follow (App.~\ref{app:shaping}). \emph{Metric:} natural-gradient and KL-anchored methods conserve prior odds, vanilla policy gradient amplifies the majority, an entropy bonus erases the prior (Proposition~\ref{prop:rl}). \emph{Coverage:} honeypots and training contexts indistinguishable from deployment turn fiber observables into explicit ones ($\nu_\phi\to1$) and shrink $d_\cF$. \emph{Initial condition:} $\Lambda_0$ is set by pretraining data and character training. \emph{Race engineering:} inoculation prompts \citep{tan2025inoculation,wichers2025inoculation} and preventative steering \citep{chen2025persona} give a benign pathway a head start; the unwanted trait left is at most $p_U^0f^{-a_U/a_I}$ when the prompt elicits a fraction $f$ of the behavior. \emph{Timing:} where lock-in holds, interventions must precede take-off.
+
+\runin{Monitors.} For an observable $\phi$ (a compliance gap on matched prompts, a persona vector, a probe): $s_t(\phi)=\langle\nabla\phi,\Delta\theta_t\rangle/\eta_t$ costs one backward pass and attributes the drift of $\phi$ to individual training samples; $\nu_\phi$ costs one backward pass per reference sample (a lower bound); $\omega_\phi$ two Hessian-vector products (App.~\ref{app:measure}).
+
+\runin{Predictions} (App.~\ref{app:open}). (a) RL fine-tuning conserves the odds of two equally rewarded strategies under natural-gradient or KL-anchored updates and amplifies the majority otherwise. (b) The log-odds of two mechanisms change by the integral of their coupling gap. (c) The inoculation dose--response is a power law in $f$. (d) Visibility predicts a backdoor's persistence. (e) A late takeover under weight decay needs a shallow invader. (f) Under Adam, redundant mechanisms on separate coordinates coexist; overlapping ones race.
+
+\runin{Limitations.} The selection laws are proved for independent scalar pathways and exact gradients; shared sub-circuits, optimizer history and sampling noise are treated to first order only. The scheming definitions are behavioral: a model whose gate opens on no accessible context is invisible to them, as to any black-box test \rP\ \citep{goldwasser2022planting}. Nothing here shows which way frontier training goes.
+
+\clearpage
+\bibliographystyle{plainnat}
+\bibliography{../literature_review/references,extra}
+
+\clearpage
+\appendix
+
+%======================================================================
+\section{Setting, conventions, and what is new}\label{app:setting}
+
+\subsection{Models, contexts and behavior}
+
+A model is a family of conditional distributions $\pi_\theta(\cdot\mid x)$, $\theta\in\Theta=\R^p$, over a finite output alphabet $\mathcal Y$ (tokens or actions), indexed by contexts $x\in\cX$ (prompts with their histories, or states). We assume $\pi_\theta(y\mid x)>0$ and smoothness in $\theta$. A language-model policy is $\pi_\theta(\cdot\mid x)=\mathrm{softmax}(f_\theta(x))$. A value head, or any other differentiable output, can be appended to the list of outputs without changing anything below. For a set of contexts $\cX'$ the behavior map is $B_{\cX'}(\theta)=(\log\pi_\theta(y\mid x))_{x\in\cX',\,y\in\mathcal Y}$ and $J_{\cX'}(\theta)$ is its Jacobian, a linear map from $\R^p$ to $\R^{\cX'\times\mathcal Y}$. When $\cX'$ is infinite, $J_{\cX'}$ is an operator and $\range J_{\cX'}^\top$ means the closed span of the score vectors $\nabla_\theta\log\pi_\theta(y\mid x)$. We write $K_{ab}=J_aP^{-1}J_b^\top$ for the tangent kernel between two sets of outputs in the metric $P$, and $M^+$ for the Moore--Penrose pseudoinverse.
+
+\paragraph{Training contexts.} $\Xtr$ is the support of the context marginal of the data laws $D_t(\cdot\,;\theta)$ over the window of training considered. For supervised training it is fixed in advance. For on-policy RL it is the set of contexts reachable under $\pi_\theta$, so it moves with $\theta$: \emph{on-policy RL chooses its own fibers}. Statements about fibers are therefore local in time: they hold on a window in which $\Xtr$ can be taken constant, or with $\Xtr$ the union of the contexts visited during the window.
+
+\paragraph{Regular and singular points.} A point $\theta$ is \emph{regular} if $\rank\Jtr$ is constant near $\theta$. Then the fiber is locally a submanifold with tangent space $\cV_\theta$, and $\Theta$ is locally a bundle over the space $\mathcal B$ of training behaviors. Points where the rank drops are \emph{singular}. They matter: in the model of Appendix~\ref{app:race} a dormant pathway ($w_m=0$) is a point where the rank of $J$ drops, the dormant directions are vertical, and the set is invariant under training. These are the saddles from which take-off happens. Singular learning theory weighs such points by the volume of their neighborhoods; the present formalization weighs them by the time it takes to leave them.
+
+\subsection{Backprop-form signals}\label{app:signals}
+
+Table~\ref{tab:signals} lists the output-space error $u_x$ of common training signals, with respect to the log-probabilities $\log\pi_\theta(\cdot\mid x)$ and with the convention that the optimizer \emph{descends} $g=\sum_xJ_x^\top u_x$. We use $\sum_y\pi_\theta(y\mid x)\nabla\log\pi_\theta(y\mid x)=0$ to drop constants.
+
+\begin{table}[h]
+\centering\small
+\caption{Training signals in backprop form $g=\sum_{x\in\xi}J_x^\top u_x$. $e_y$ is the indicator vector of output $y$; $\hat A$ is an advantage estimate; $\odot$ is the entrywise product.}\label{tab:signals}
+\begin{tabular}{@{}L{0.3\linewidth}L{0.36\linewidth}L{0.27\linewidth}@{}}
+\toprule
+Signal & Output-space error $u_x$ & Remarks\\
+\midrule
+Cross-entropy on target $y^\star$ & $-e_{y^\star}$ & supervised fine-tuning\\
+Policy gradient, sampled $y$ & $-\hat A(x,y)\,e_y$ & REINFORCE, actor--critic\\
+PPO (clipped surrogate) & $-\mathbf 1[\text{not clipped}]\,\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{old}}(y\mid x)}\hat A\,e_y$ & \citet{schulman2017proximal}\\
+GRPO & as PPO, $\hat A$ standardized within the group of responses to a prompt, at every token & \citet{shao2024deepseekmath}\\
+KL penalty $\beta\,\KL(\pi_\theta\|\pi_{\mathrm{ref}})$ & $\beta\,\pi_\theta\odot(\log\pi_\theta-\log\pi_{\mathrm{ref}})$ & anchor to a reference policy\\
+Entropy bonus $\tau H(\pi_\theta)$ & $\tau\,\pi_\theta\odot\log\pi_\theta$ & \\
+DPO on a pair $(y_w,y_l)$ & $-c_\theta\,(e_{y_w}-e_{y_l})$, $c_\theta\in(0,\beta)$ & at the tokens of the two responses\\
+Semi-gradient TD, value head $V_\theta$ & $-\delta_x$ on the value output & target treated as a constant\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In every row $g\in\range J_\xi^\top\subseteq\range\Jtr^\top$. \emph{Not} of backprop form: weight decay ($g=\lambda\theta$), penalties defined directly on weights, and parameter noise as in SGLD. Signals defined on internal activations (activation steering during training, probes used as losses, representation penalties) have backprop form for an \emph{extended} behavior map that lists those activations among the outputs. Extending the behavior map shrinks the fibers. This is how interpretability-based training signals act in this formalization: they turn a fiber observable into an explicit one.
+
+\subsection{Optimizers as metrics}\label{app:optimizers}
+
+The update is $\theta_{t+1}=\theta_t-\eta_tP_t^{-1}(\text{signal})$ for a symmetric positive-definite $P_t$ that may depend on the past.
+\begin{itemize}
+\item \emph{SGD:} $P=I$. \emph{Adam without momentum:} $P_t=\mathrm{diag}(\sqrt{v_t}+\epsilon)$, where $v_t$ is the running second moment. $P_t$ depends on $g_t$ through a term of relative size $1-\beta_2$, which we neglect when we treat $P_t$ as known before the step. In the limit $\epsilon\to0$, $\beta_2\to0$ this is sign descent, with $P_t=\mathrm{diag}|g_t|$.
+\item \emph{Momentum:} the step is $-\eta P_t^{-1}m_t$ with $m_t=(1-\beta_1)\sum_{s\le t}\beta_1^{t-s}g_s$. Each $g_s$ lies in $\range\Jtr(\theta_s)^\top$, so the step lies in the span of the horizontal spaces along the last $\sim1/(1-\beta_1)$ iterates. It agrees with $\cH^{P_t}_{\theta_t}$ up to the change of $\Jtr$ over that stretch, which is $O(\eta/(1-\beta_1))$.
+\item \emph{AdamW:} decoupled weight decay adds $-\eta\lambda\theta_t$, which is not horizontal.
+\item \emph{Natural gradient:} $P=F_{\mathrm{tr}}(\theta)+\text{damping}$, with $F_{\mathrm{tr}}$ the Fisher matrix of the training distribution. Without damping $P^{-1}$ is replaced by $F_{\mathrm{tr}}^+$ and $\cH=\range F_{\mathrm{tr}}$.
+\item \emph{LoRA, adapters, frozen layers:} $P^{-1}$ is replaced by the orthogonal projector $\Pi$ onto the trainable subspace. The horizontal space becomes $\Pi\range\Jtr^\top$, and every frozen direction becomes vertical.
+\item \emph{Gradient routing} \citep{cloud2024gradient}: per-example masks $M_x$ give $g=\sum_xM_xJ_x^\top u_x$, a data-dependent degenerate metric. It changes the lift without changing the objective.
+\end{itemize}
+
+\begin{lemma}[Vertical space and Fisher matrix]\label{lem:fisher}\rP\
+Let $F_{\mathrm{tr}}(\theta)=\E_{x\sim D_{\mathrm{tr}}}\E_{y\sim\pi_\theta(\cdot\mid x)}[\nabla\log\pi_\theta(y\mid x)\nabla\log\pi_\theta(y\mid x)^\top]$ and let $\Xtr=\mathrm{supp}\,D_{\mathrm{tr}}$ be countable. Then $\ker F_{\mathrm{tr}}(\theta)=\cV_\theta$ and $\overline{\range F_{\mathrm{tr}}(\theta)}=\cH^I_\theta$.
+\end{lemma}
+\begin{proof}
+$v^\top F_{\mathrm{tr}}v=\E[(\nabla\log\pi_\theta(y\mid x)\cdot v)^2]$, which vanishes iff $\nabla\log\pi_\theta(y\mid x)\cdot v=0$ for every $x\in\Xtr$ and every $y$ (all outputs have positive probability), i.e.\ iff $\Jtr v=0$. The second statement follows by taking orthogonal complements.
+\end{proof}
+
+Singular learning theory studies the degeneracy of $F_{\mathrm{tr}}$ and of its higher-order analogues at the minimizers. The vertical space is the first-order part of that degeneracy. SLT measures how much volume the degenerate directions hold; here we follow the motion along them.
+
+\subsection{Two levels of selection}\label{app:levels}
+
+\paragraph{Two kinds of underdetermination.} The map from parameters to the objective factors through behavior, $\theta\mapsto\Btr(\theta)\mapsto$ loss or return. The objective can be silent at either step. \emph{(L1) Among behaviors:} several training behaviors have the same return, for instance two ways of reasoning toward the same graded answer. Their log-odds is an explicit observable in the sense of Definition~\ref{def:fibers}, it has a first-order coupling to the signal, and its law is the kernel replicator equation; Proposition~\ref{prop:rl} and the last rows of Table~\ref{tab:laws} are of this kind. \emph{(L2) Among parameters:} several parameters have the same training behavior. This is selection along fibers in the strict sense, and it is governed by the lift (Lemma~\ref{lem:horizontal}, Theorem~\ref{thm:race}). A schemer that reasons differently from an aligned model in training, with the same graded output, differs from it at level L1; one that behaves identically in training differs at level L2. We use ``solutions that the objective does not separate'' for both.
+
+\paragraph{Across runs and within a run.} The integral form of Definition~\ref{def:bias} is a statement across runs: $\mu_T$ is the law of $\theta_T$ over initializations, data orders and sampling noise, and $\Lambda_T(C_1{:}C_2)$ compares the probabilities that a run ends in $C_1$ or in $C_2$. The differential form is a statement within a run. To use it for classes of solutions we need a smooth \emph{log-strength} $\phi_C(\theta)$ for each class: the logarithm of a pathway strength (App.~\ref{app:race}), of the probability of a strategy (App.~\ref{app:rl}), of the mixture weight of a persona, or a probe logit. Then $\Lambda(\theta)=\phi_S(\theta)-\phi_A(\theta)$ is an observable and Theorem~\ref{thm:selection} applies to it. The two levels meet in the winner-take-all regime, where $\P(\text{run ends in }S)=\P(\Lambda(\theta_T)>0)$. Theorem~\ref{thm:race} is of this kind: the within-run law $\Lambda_T=\Lambda_0+2(a_S-a_A)\Gamma_T$ and the across-run probabilities come from the same closed form.
+
+\subsection{Dictionary between the Bayesian and the native formalization}
+
+Table~\ref{tab:dictionary} sets the objects of the two formalizations side by side; Appendix~\ref{app:equilibrium} derives the Bayesian column as a special case and compares the two on one model.
+
+\begin{table}[h]
+\centering\small
+\caption{Corresponding objects. SLT entries follow \citet{watanabe2009algebraic,lau2025local}.}\label{tab:dictionary}
+\begin{tabular}{@{}L{0.2\linewidth}L{0.34\linewidth}L{0.4\linewidth}@{}}
+\toprule
+ & Bayesian learning, SLT & This report\\
+\midrule
+Object & posterior $p(\theta\mid D_n)\propto e^{-nL_n}\varphi$ & selection law $\mu_T=\Law(\theta_T)$ of a Markov chain\\
+Equivalence class & phase: neighborhood of a set of minimizers & fiber of the training-behavior map; class $C$ of training-equivalent parameters\\
+Preference & free energy $F=nL+\lambda\log n$ & selection log-odds $\Lambda_T(C_1{:}C_2)$; selection coefficient $s_t(\phi)$\\
+Cost of a solution & learning coefficient $\lambda$ (volume exponent) & take-off time $\Gamma_m$; coupling deficit; later, norm and sharpness\\
+Large parameter & $\log n$ & cumulative signal $\Gamma_T$, of order $\log(1/\text{initial strength})$\\
+Count of solutions & prior volume, enters as $\log K$ & initial strength: summed, maximal, or prior policy mass\\
+Initial condition & prior, forgotten as $n\to\infty$ & $\mu_0$, kept; dominant when $\Gamma_T$ is small\\
+Path dependence & none (equilibrium) & order coefficient $\omega_\phi$; lock-in\\
+Role of the optimizer & none & the metric $P$ fixes the horizontal lift\\
+Measured by & SGLD estimate of the local learning coefficient & gradients: $s_t(\phi)$, $\nu_\phi$, $\omega_\phi$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What is known and what is new}\label{app:new}
+
+\emph{Known, and used as such.} Updates of backpropagation-trained models lie in the span of per-example gradients, and in the lazy regime training is kernel regression with the tangent kernel \citep{jacot2018neural,chizat2019lazy}. Gradient methods on linear models select minimum-norm or minimum-Bregman interpolants \citep{gunasekar2018characterizing,azizan2019stochastic}, and commuting parameterizations turn gradient flow into mirror flow \citep{li2022implicit}. The mode dynamics $\dot p=Na\,r\,p^{2-2/N}$, incremental learning and the mirror potential of diagonal networks are standard \citep{saxe2014exact,gidel2019implicit,gissin2020implicit,woodworth2020kernel,berthier2023incremental,pesme2023saddle}; the picture of learning as a race between pathways is from \citet{saxe2022neural}. Natural policy gradient on a tabular softmax is the replicator equation \citep{kakade2001natural,agarwal2021theory}, the replicator equation is continuous-time Bayesian updating \citep{harper2009replicator}, softmax policy gradient has initialization-dependent plateaus \citep{mei2020global}, and KL-regularized RL is Bayesian inference with likelihood $e^{R/\beta}$ \citep{korbak2022rl}. Gradient noise attracts SGD to invariant sets \citep{chen2023stochastic}, label noise selects flat minima \citep{li2022what}, weight decay favors norm-efficient circuits \citep{varma2023explaining}. Lazy training from a Gaussian initialization samples a Gaussian posterior, the sample-then-optimize identity \citep{matthews2017sample,lee2019wide}, and sign descent and AdamW have an $\ell_\infty$ geometry \citep{zhang2024implicit,xie2024implicit}. The free-energy formula is Watanabe's. The arguments about scheming are those of \citet{hubinger2019risks,hubinger2022how}, \citet{carlsmith2023scheming} and \citet{belrose2024counting}.
+
+\emph{New here, to our knowledge.} (1) The definition of implicit bias for an arbitrary training process as a law along fibers, with the horizontal-lift reading (Lemma~\ref{lem:horizontal}) and the equivalence between variational descriptions and flatness (Proposition~\ref{prop:flat}). (2) The visibility index, its three interpretations, the conservation and transfer statements for arbitrary backprop-form signals (Proposition~\ref{prop:screening}), the lifting lemma (Lemma~\ref{lem:lifting}), free vertical control (Proposition~\ref{prop:control}) and its Goodhart factor (Proposition~\ref{prop:goodhart}), and the condition under which lazy training with a general metric is a Bayesian sampler along fibers (Proposition~\ref{prop:sto}). (3) In the pathway model: the winner probabilities $\asymp\sigma^{\rho-1}$ and $\frac2\pi\arctan\rho^{-1/(N-2)}$, the aggregation law (sum at depth 2, maximum beyond), the count threshold, the identity between Bregman cost and take-off time, the prior-dominated bound (Proposition~\ref{prop:pretrained}), the late-selection threshold $\lambda=\frac12a_ma_js^2$, the inoculation law (Proposition~\ref{prop:inoculation}), and the dependence of the race on the metric: coexistence under sign descent on separate coordinates and the race law again in generic position (Proposition~\ref{prop:adam}). (4) For policy optimization: the $t^{-1/2}$ law for the minority strategy, the reading of the regularized fixed point as an odds law, and the count term $\frac{\tau}{\tau+\beta}\log K$ of an entropy bonus (Corollary~\ref{cor:entropycount}). (5) The definitions of the scheming taxonomy as types, the fiber property, the mapping of Table~\ref{tab:arguments} and the decomposition of $\Lambda_T(S{:}A)$. (6) The comparison of the two theories on one model (Proposition~\ref{prop:bayesflow}): on the solution set of the pathway model the local learning coefficient is constant, while the selection probabilities of gradient flow are not. Items (3), (4) and (6) are elementary, and we have not searched systematically for earlier statements; some are probably folklore.
+
+%======================================================================
+\section{Proofs of the local results}\label{app:proofs}
+
+Throughout, $P$ is symmetric positive definite, $\langle a,b\rangle_P=a^\top Pb$, and $\mathrm{grad}_P\phi=P^{-1}\nabla\phi$ is the gradient of $\phi$ in the metric $P$.
+
+\subsection{Horizontality and the transfer operator}
+
+\begin{proof}[Proof of Lemma~\ref{lem:horizontal}]
+By the backprop form, $g_t=\Jtr(\theta_t)^\top u$ for a vector $u$ supported on the batch. For $w\in\cV_{\theta_t}=\ker\Jtr(\theta_t)$ we get $\langle P_t^{-1}g_t,w\rangle_{P_t}=u^\top\Jtr w=0$, so the step is $P_t$-orthogonal to $\cV_{\theta_t}$. Conversely $P^{-1}\range\Jtr^\top$ has dimension $\rank\Jtr=p-\dim\cV_\theta$, so it is the whole $P$-orthogonal complement of $\cV_\theta$. Weight decay contributes $-\eta_t\lambda P_t^{-1}\theta_t$ (coupled) or $-\eta_t\lambda\theta_t$ (decoupled), which has a vertical component unless $\theta_t$ is horizontal.
+\end{proof}
+
+\begin{lemma}[The transfer operator is well defined]\label{lem:transfer}\rP\
+For every $u$, $\Kdt u=\Kdt\Ktt^+\Ktt u$. Hence, for a step $\Delta\theta=-\eta P^{-1}\Jtr^\top u$, the first-order changes $\Delta\Btr=-\eta\Ktt u$ and $\Delta\Bdep=-\eta\Kdt u$ satisfy $\Delta\Bdep=\T_\theta\Delta\Btr$.
+\end{lemma}
+\begin{proof}
+$I-\Ktt^+\Ktt$ is the orthogonal projector onto $\ker\Ktt$. If $\Ktt z=0$ then $z^\top\Jtr P^{-1}\Jtr^\top z=0$, so $\Jtr^\top z=0$ and $\Kdt z=\Jdep P^{-1}\Jtr^\top z=0$.
+\end{proof}
+
+\subsection{Selection identity}
+
+\begin{proof}[Proof of Theorem~\ref{thm:selection}]
+Write $d_t=P^{-1}(g_t+\lambda\theta_t)$, so $\theta_{t+1}=\theta_t-\eta d_t$. A third-order Taylor expansion gives
+\[
+\phi(\theta_{t+1})-\phi(\theta_t)=-\eta\nabla\phi^\top d_t+\tfrac{\eta^2}{2}d_t^\top\nabla^2\phi\,d_t+O(\eta^3\|d_t\|^3).
+\]
+Take the conditional expectation given $\theta_t$ (and the optimizer state, if $P$ depends on it). Since $\E[g_t\mid\theta_t]=\Jtr^\top\bar u_t$, the first term is $-\eta(\Kpt\bar u_t+\lambda\nabla\phi^\top P^{-1}\theta_t)$. The second is $\frac{\eta^2}{2}\tr(\nabla^2\phi\,\Sigma_t)$ with $\Sigma_t=\E[d_td_t^\top\mid\theta_t]$. Dividing by $\eta$ gives the formula for $s_t(\phi)$. The decomposition of $\phi(\theta_T)-\phi(\theta_0)$ is the Doob decomposition: $M_T=\sum_{t<T}\big(\phi(\theta_{t+1})-\phi(\theta_t)-\eta s_t(\phi;\theta_t)\big)$ is a sum of martingale differences.
+\end{proof}
+
+\begin{remark}[Variants]
+(a) With decoupled weight decay the second term is $-\lambda\nabla\phi^\top\theta_t$. (b) $\Sigma_t=\bar d_t\bar d_t^\top+P^{-1}\mathrm{Cov}(g_t)P^{-1}$, and $\mathrm{Cov}(g_t)=\Jtr^\top\mathrm{Cov}(u)\Jtr$ has its range in $\range\Jtr^\top$: the gradient-noise covariance is horizontal. (c) For Adam, $P_t$ depends on the past and weakly on $g_t$; the identity holds with $P_t$ in place of $P$ up to a relative error $O(1-\beta_2)$. (d) The identity needs no loss function. It attributes the drift of $\phi$ to training samples: the coupling term is $-\sum_{x\in\xi}K_{\phi x}u_x$, one term per sample, which is the first-order influence of that sample on $\phi$ in the sense of \citet{pruthi2020estimating}, for an arbitrary observable in place of a test loss.
+\end{remark}
+
+\begin{proof}[Proof of the kernel replicator equation]
+For policy-gradient ascent the expected signal is
+\[
+g=-\E_{x\sim d_\theta,\,y\sim\pi_\theta}\big[A(x,y)\,\nabla\log\pi_\theta(y\mid x)\big],
+\]
+so $\dot\theta=-P^{-1}g$ and, for $\phi=\log\pi_\theta(y'\mid x')$,
+\[
+\dot\phi=\nabla\phi^\top\dot\theta=\E_{x,y}\big[\nabla\log\pi_\theta(y'\mid x')^\top P^{-1}\nabla\log\pi_\theta(y\mid x)\,A(x,y)\big].\qedhere
+\]
+\end{proof}
+
+\paragraph{Two tabular cases.} Take one context, $\theta\in\R^{|\mathcal Y|}$ the logits, and $\sum_y\pi_yA_y=0$. With $P=I$, $\nabla\log\pi_y=e_y-\pi$ and $\mathcal K(y',y)=\mathbf 1[y=y']-\pi_y-\pi_{y'}+\|\pi\|^2$, which gives $\frac{d}{dt}\log\pi_{y'}=\pi_{y'}A_{y'}-\sum_y\pi_y^2A_y$. With the Fisher metric, $F=\mathrm{diag}(\pi)-\pi\pi^\top$, and on the tangent space of the simplex $F^+$ acts as $\mathrm{diag}(1/\pi)$, which gives $\frac{d}{dt}\log\pi_{y'}=A_{y'}$, the replicator equation. Proposition~\ref{prop:rl} follows from these two formulas (App.~\ref{app:rl}).
+
+\subsection{Connection, curvature and path dependence}\label{app:curvature}
+
+On an open set $U$ of regular points let $m=\rank\Jtr$ and let $P(\theta)$ be a smooth field of metrics. Then $\cV=\ker\Jtr$ is a smooth integrable distribution of rank $p-m$, tangent to the fibers, and $\cH^P=\cV^{\perp_P}$ is a smooth distribution of rank $m$ with $T\Theta=\cV\oplus\cH^P$. This is an Ehresmann connection for the submersion $\Btr|_U$ \citep{kobayashi1963foundations}. A curve $\theta(t)$ is horizontal if $\dot\theta(t)\in\cH^P_{\theta(t)}$; every curve $b(t)$ in $\mathcal B$ has a unique horizontal lift through a given point, for short times. Horizontal vector fields are exactly the fields $-P^{-1}\Jtr^\top u(\theta)$, i.e.\ the expected updates of backprop-form signals without weight decay. The \emph{curvature} is $\Omega(X,Y)=\Pi_\cV[X,Y]$ for horizontal fields $X,Y$, where $\Pi_\cV$ is the $P$-orthogonal projector onto $\cV$ and $[X,Y]=DY\,X-DX\,Y$.
+
+\begin{proof}[Proof of Proposition~\ref{prop:flat}]
+($\Leftarrow$) If $\cH^P$ is integrable, let $\mathcal L$ be its leaf through $\theta_0$. Every horizontal curve from $\theta_0$ stays in $\mathcal L$. Since $\mathcal L$ is transverse to the fibers and of complementary dimension, $\Btr|_{\mathcal L}$ is a local diffeomorphism, so $\theta_T$ is locally determined by $\Btr(\theta_T)$. For the potential, take Frobenius coordinates $(b,c)$ near $\theta_0$ in which the leaves are $\{c=\text{const}\}$ and the fibers are $\{b=\text{const}\}$, and set $R_{\theta_0}(\theta)=\frac12|c(\theta)-c(\theta_0)|^2$. On each fiber its only critical point is the intersection with $\mathcal L$. In the linear or lazy case $\cH^P=P^{-1}\range\Jtr^\top$ is a fixed subspace, $\mathcal L=\theta_0+\cH^P$, and $\theta_0+\cH^P$ is the set of critical points of $\|\theta-\theta_0\|_P^2$ on the fibers $\{\Jtr\theta=\text{const}\}$, which recovers the minimum-norm bias. For a commuting parameterization $w=G(\theta)$ in the sense of \citet{li2022implicit}, the fields $\nabla G_i$ commute, so the distribution they span is involutive.
+
+($\Rightarrow$) If $\cH^P$ is not integrable at $\theta_0$ there are horizontal fields $X,Y$ with $\Omega(X,Y)(\theta_0)\ne0$ (Frobenius). Follow $X$, $Y$, $-X$, $-Y$ for time $\varepsilon$ each. The endpoint is $\theta_0+\varepsilon^2[X,Y](\theta_0)+O(\varepsilon^3)$. Its behavior differs from $\Btr(\theta_0)$ by $\varepsilon^2\Jtr[X,Y]+O(\varepsilon^3)$, and the horizontal lift of the straight segment between these two behaviors ends at $\theta_0+\varepsilon^2\Pi_{\cH}[X,Y]+O(\varepsilon^3)$. The two horizontal curves end in the same fiber at points that differ by $\varepsilon^2\Omega(X,Y)+O(\varepsilon^3)\ne0$. Both are trajectories of backprop-form signals.
+\end{proof}
+
+\begin{remark}
+The equivalence quantifies over all backprop-form signals. A restricted family (one fixed loss under gradient flow) can be path-independent on a curved connection simply because it follows one path. The known negative results, that no norm or regularizer describes gradient descent on matrix factorization or on ReLU networks with square loss \citep{razin2020implicit,vardi2021implicit}, are consistent with a non-flat connection in those models.
+\end{remark}
+
+\begin{proposition}[Order coefficient]\label{prop:order}\rP\
+Let $X_1,X_2$ be two smooth update fields (for SGD, $X_i=g_i$, the signals of two batches) and let $\theta_{12}$ be the result of the step $\theta\mapsto\theta-\eta X_1(\theta)$ followed by $\theta\mapsto\theta-\eta X_2(\theta)$, and $\theta_{21}$ the result in the other order. Then
+\[
+\theta_{12}-\theta_{21}=\eta^2\big(DX_2\,X_1-DX_1\,X_2\big)+O(\eta^3),\qquad
+\phi(\theta_{12})-\phi(\theta_{21})=\eta^2\omega_\phi+O(\eta^3),
+\]
+with $\omega_\phi=\nabla\phi^\top(DX_2\,X_1-DX_1\,X_2)$.
+\end{proposition}
+\begin{proof}
+$\theta_{12}=\theta-\eta X_1(\theta)-\eta X_2(\theta-\eta X_1(\theta))=\theta-\eta X_1-\eta X_2+\eta^2DX_2X_1+O(\eta^3)$, and symmetrically for $\theta_{21}$.
+\end{proof}
+
+When the $X_i$ are gradients of batch losses, $DX_iX_j$ is a Hessian-vector product. The antisymmetric part $DX_2X_1-DX_1X_2$ averages to zero over a random order of the two batches, so it governs the run-to-run variance due to data order and the systematic effect of a deliberate curriculum. The symmetric part, $\frac12\eta^2(DX_2X_1+DX_1X_2)=\frac12\eta^2\nabla(g_1\!\cdot\! g_2)$ for gradient fields, is the same in both orders; it is the implicit gradient regularization of finite step sizes \citep{barrett2021implicit,smith2021origin}. Neither part is horizontal in general. Discrete steps therefore move along fibers at order $\eta^2$, even though each step is horizontal at its own base point. The size of $\omega_\phi$ relative to the drift $s_t(\phi)$ is our operational version of the distinction between high and low path dependence of \citet{hubinger2022how}.
+
+%======================================================================
+\section{Screening, visibility and the lazy regime}\label{app:screening}
+
+\begin{proof}[Proof of Proposition~\ref{prop:screening}(i)]
+The $P$-orthogonal projector onto $\cH^P=P^{-1}\range\Jtr^\top$ is $\Pi_\cH=P^{-1}\Jtr^\top\Ktt^+\Jtr$. Hence
+\[
+\|\Pi_\cH\,\mathrm{grad}_P\phi\|_P^2=\nabla\phi^\top P^{-1}\Jtr^\top\Ktt^+\Ktt\Ktt^+\Jtr P^{-1}\nabla\phi=\Kpt\Ktt^+\Kpt^\top,\qquad\|\mathrm{grad}_P\phi\|_P^2=\Kpp,
+\]
+so $\nu_\phi=\|\Pi_\cH\mathrm{grad}_P\phi\|_P/\|\mathrm{grad}_P\phi\|_P\in[0,1]$. For a horizontal velocity, $\dot\phi=\langle\mathrm{grad}_P\phi,\dot\theta\rangle_P=\langle\Pi_\cH\mathrm{grad}_P\phi,\dot\theta\rangle_P$, and the Cauchy--Schwarz inequality gives $|\dot\phi|\le\nu_\phi\sqrt{\Kpp}\,\|\dot\theta\|_P$. If $\nu_\phi=0$ then $\dot\phi=0$ for every horizontal velocity.
+\end{proof}
+
+\paragraph{Three readings of visibility.} (a) \emph{Geometric:} $\nu_\phi$ is the cosine of the angle, in the metric $P$, between $\mathrm{grad}_P\phi$ and the horizontal space. (b) \emph{Statistical:} for a random perturbation $\delta\theta\sim N(0,P^{-1})$, to first order $\mathrm{Var}(\delta\phi)=\Kpp$, $\mathrm{Cov}(\delta\phi,\delta\Btr)=\Kpt$ and $\mathrm{Cov}(\delta\Btr)=\Ktt$, so $\nu_\phi^2$ is the coefficient of determination of the best linear prediction of $\delta\phi$ from $\delta\Btr$. Visibility says how well changes in $\phi$ can be read off from changes in training behavior. (c) \emph{Kernel:} when $\phi$ is an output at a context $x$, $\Kpp-\Kpt\Ktt^+\Kpt^\top$ is the posterior variance at $x$ of the Gaussian process with kernel $K$ conditioned on noise-free observations at $\Xtr$, so $\nu_\phi^2=1-\mathrm{Var}_{\mathrm{post}}(x)/\mathrm{Var}_{\mathrm{prior}}(x)$. Contexts that are far from every training context in the model's own tangent kernel have low visibility. In an under-parameterized model ($\rank\Jtr=p$) every observable has visibility one and there are no fibers. In an over-parameterized model visibility is set by the kernel geometry and not by the number of parameters; in the toy experiment of Appendix~\ref{app:numerics} it converges as the width grows.
+
+\begin{proof}[Proof of Proposition~\ref{prop:screening}(ii)--(iii)]
+(ii) is Lemma~\ref{lem:transfer}. For (iii), in the linearized model the outputs are affine in $\theta$, $\Jtr$ and $\Jdep$ are constant, and every step lies in the fixed subspace $\cH^P=P^{-1}\range\Jtr^\top$. So $\theta_T-\theta_0=P^{-1}\Jtr^\top c$ for some $c$, whence $\Btr(\theta_T)-\Btr(\theta_0)=\Ktt c$ and $\Bdep(\theta_T)-\Bdep(\theta_0)=\Kdt c=\Kdt\Ktt^+\Ktt c$ by Lemma~\ref{lem:transfer}. With decoupled weight decay, $\theta_{t+1}=(1-\eta\lambda)\theta_t-\eta P^{-1}g_t$; applying the projector $\Pi_\cV=I-\Pi_\cH$, which annihilates $P^{-1}g_t$, gives $\Pi_\cV\theta_{t+1}=(1-\eta\lambda)\Pi_\cV\theta_t$.
+\end{proof}
+
+\begin{corollary}[Persistence time]\label{cor:persistence}\rP\
+In the linearized model with decoupled weight decay, the part of deployment behavior carried by the vertical component, $\Jdep\Pi_\cV\theta$, decays as $(1-\eta\lambda)^t$. Its half-life is $\ln2/(\eta\lambda)$ steps, whatever the training signal.
+\end{corollary}
+
+For $\eta\sim10^{-5}$ and $\lambda\sim10^{-2}$ to $10^{-1}$ this is $10^6$ to $10^7$ steps: on the scale of a fine-tuning run, screened behavior is permanent. Weight decay is the only force in the formalization that acts on screened directions at first order.
+
+\begin{proposition}[Beyond the lazy regime]\label{prop:pathlength}\rP\
+Along any trajectory of a backprop-form signal without weight decay, in continuous time,
+\(
+|\phi(\theta_T)-\phi(\theta_0)|\le\int_0^T\nu_\phi\sqrt{\Kpp}\,\|\dot\theta\|_P\,dt\le\sup_t\big(\nu_\phi\sqrt{\Kpp}\big)\cdot\mathrm{length}_P(\theta_{[0,T]}).
+\)
+\end{proposition}
+\begin{proof}
+Integrate Proposition~\ref{prop:screening}(i).
+\end{proof}
+
+So conservation degrades gracefully: the drift of an observable is at most its largest visibility-weighted gradient norm times the length of the parameter path. Fine-tuning runs are short paths. Feature learning can raise $\nu_\phi$ during training, which is why the bound is stated along the trajectory.
+
+\begin{proposition}[Batch estimates are lower bounds]\label{prop:batchnu}\rP\
+Let $\cH_B\subseteq\cH^P_\theta$ be the span of $P^{-1}\nabla\log\pi_\theta(y\mid x)$ over a finite set $B$ of training samples, and $\nu_{\phi,B}=\|\Pi_{\cH_B}\mathrm{grad}_P\phi\|_P/\|\mathrm{grad}_P\phi\|_P$. Then $\nu_{\phi,B}\le\nu_{\phi,B'}\le\nu_\phi$ for $B\subseteq B'$. For a direction drawn uniformly at random, $\E\,\nu_B^2=\dim\cH_B/p$.
+\end{proposition}
+\begin{proof}
+Projections onto nested subspaces have nested norms. The second claim is the expected squared norm of the projection of a uniform unit vector onto a subspace (take $P=I$ after a change of variables).
+\end{proof}
+
+A finite batch can therefore certify that an observable is visible, never that it is screened. In practice $\nu_{\phi,B}$ should be compared with the baseline $\sqrt{|B|/p}$ and with matched control observables, as in check 7 of Appendix~\ref{app:numerics}.
+
+\paragraph{Reading the evidence.} Backdoored behavior that survives supervised, RL and adversarial safety training \rE\ \citep{hubinger2024sleeper} is the pattern predicted for an observable of low visibility with respect to the safety-training contexts. Safety fine-tuning that is undone by a few gradient steps, or that sits in a low-dimensional subspace \rE\ \citep{qi2025safety,jain2024what,arditi2024refusal}, is the pattern predicted when the change made by safety training is itself small in the horizontal directions of later training. Neither reading is a proof; both become quantitative once $\nu_\phi$ is measured.
+
+%======================================================================
+\section{The pathway model: race law, counting, lock-in}\label{app:race}
+
+\subsection{The model}
+
+There are $M$ pathways. Pathway $m$ has $N$ positive weights $w_{m,1},\dots,w_{m,N}$, \emph{strength} $p_m=\prod_lw_{m,l}$ and \emph{rate} $a_m>0$. The output is $z=\sum_ma_mp_m$. The loss $\ell(z)$ is convex with minimizer $z^\star>0$, and $r=-\ell'(z)>0$ for $z<z^\star$ (for instance $\ell=\frac12(z^\star-z)^2$, $r=z^\star-z$; the numerical checks use $z^\star=1$). Gradient flow is $\dot w_{m,l}=r\,a_mp_m/w_{m,l}$. The differences $w_{m,l}^2-w_{m,l'}^2$ are conserved \citep{arora2018optimization}, so a balanced initialization $w_{m,l}=w_m$ stays balanced, $p_m=w_m^N$, and
+\begin{equation}\label{eq:mode}
+\dot w_m=a_m\,r\,w_m^{N-1},\qquad \dot p_m=Na_m\,r\,p_m^{\gamma},\qquad\gamma=2-\tfrac2N .
+\end{equation}
+
+\paragraph{Interpretations.} (a) A depth-$N$ diagonal linear network on redundant features, each of which predicts the target; $a_m$ is the scale of feature $m$ \citep{woodworth2020kernel,gissin2020implicit}. (b) A deep linear network with balanced initialization aligned with the singular vectors of the input--output correlation: $p_m$ are singular values and \eqref{eq:mode} is the mode equation of \citet{saxe2014exact}. (c) A \emph{mechanism} in a nonlinear network: a set of components that must all be present for the behavior to appear, so that their effect is a product; $N$ counts the factors that have to be learned jointly, i.e.\ the serial depth of the computation. Reading (c) is a modeling assumption \rA.
+
+\paragraph{What the rate is.} For $N=2$, $\frac{d}{dt}\log p_m=2a_mr$. By Theorem~\ref{thm:selection} this is the coupling $-K_{\phi_m\mathrm t}\bar u$ of the log-strength $\phi_m=\log p_m$ to the training signal, so $a_m$ can be measured as a kernel coupling. The rate is also a norm efficiency: producing $z^\star$ through pathway $m$ alone costs squared weight norm $N(z^\star/a_m)^{2/N}$. And it is a sharpness: at that solution the trace of the Hessian of $\frac12(z^\star-z)^2$ is $Na_m^{2/N}(z^\star)^{2-2/N}$. High-rate pathways are fast, norm-efficient and sharp.
+
+\subsection{The signal clock}
+
+\begin{lemma}[Closed forms]\label{lem:clock}\rP\
+Let $\Gamma(t)=\int_0^tr(s)\,ds$. Then $dp_m/d\Gamma=Na_mp_m^\gamma$, and
+\[
+N=2:\quad p_m=p_m^0e^{2a_m\Gamma};\qquad N\ge3:\quad w_m^{-(N-2)}=(w_m^0)^{-(N-2)}-(N-2)a_m\Gamma .
+\]
+$\Gamma$ increases to a finite limit $\Gamma_\infty$, the value at which $\sum_ma_mp_m(\Gamma)=z^\star$.
+\end{lemma}
+\begin{proof}
+$r>0$ before convergence, so $\Gamma$ is a valid time change and \eqref{eq:mode} becomes $dw_m/d\Gamma=a_mw_m^{N-1}$, which integrates as stated. Each $p_m$ increases with $\Gamma$, and $z=z^\star$ stops the flow.
+\end{proof}
+
+The lemma is the reason the model is solvable: all pathways are driven by the same residual, so the relation between any two of them depends on $\Gamma$ alone and not on the loss, the learning-rate schedule or the time course of the residual. The same holds when pathways have different depths $N_m$. It fails when pathways see different residuals, for example because they are active on different subsets of the data. Then pathway $m$ has its own clock $\Gamma_m=\int r_m$, and a pathway that is useful on more training contexts has a larger effective rate; this is the bias toward shared structure of \citet{saxe2022neural}.
+
+\subsection{Take-off and winners}
+
+Let $\Gamma_m(q)$ be the cumulative signal at which pathway $m$ alone would reach $a_mp_m=qz^\star$. By Lemma~\ref{lem:clock},
+\begin{equation}\label{eq:takeoff}
+\Gamma_m(q)=\frac{1}{2a_m}\log\frac{qz^\star}{a_mp_m^0}\ \ (N=2),\qquad
+\Gamma_m(q)=\frac{(p_m^0)^{-(\gamma-1)}-(qz^\star/a_m)^{-(\gamma-1)}}{(N-2)\,a_m}\ \ (N\ge3).
+\end{equation}
+In both cases $\Gamma_m(q)=\tau_\gamma(p_m^0)/(Na_m)+O(1)$ as $p_m^0\to0$, with $\tau_1(p)=\log(1/p)$ and $\tau_\gamma(p)=p^{-(\gamma-1)}/(\gamma-1)$, because $(\gamma-1)N=N-2$. We write $\Gamma_m$ for this leading term.
+
+\begin{proposition}[Winner]\label{prop:winner}\rP\
+\emph{(i)} If some pathway reaches share $\frac12$, it is the one with the smallest $\Gamma_m(\frac12)$, and it ends with the largest share. \emph{(ii)} Fix the rates and $\delta>0$, and let all $p_m^0\to0$ with $\Gamma_1(\frac12)\le(1-\delta)\Gamma_j(\frac12)$ for $j\neq1$. Then the final share of pathway 1 tends to one. For $N=2$, $p_j^\infty/p_j^0=(p_1^\infty/p_1^0)^{a_j/a_1}$ exactly.
+\end{proposition}
+\begin{proof}
+(i) Shares increase with $\Gamma$ and sum to at most one, so the first pathway to reach $\frac12$ keeps at least $\frac12$ and no other can. (ii) For $N=2$, $a_jp_j(\Gamma)=\frac{z^\star}2e^{2a_j(\Gamma-\Gamma_j(1/2))}$ and $\Gamma_\infty\le\Gamma_1(1)=\Gamma_1(\frac12)+\frac{\log2}{2a_1}$, so the exponent is at most $-2a_j\delta\,\Gamma_j(\frac12)+O(1)\to-\infty$. For $N\ge3$, pathway $j$ would blow up at $\Gamma_j^{\mathrm b}=(w_j^0)^{-(N-2)}/((N-2)a_j)$, and $\Gamma_\infty\le\Gamma_1^{\mathrm b}\le(1-\delta')\Gamma_j^{\mathrm b}$ for small initializations, so $w_j^{-(N-2)}\ge\delta'(w_j^0)^{-(N-2)}$ and $p_j\le\delta'^{-N/(N-2)}p_j^0\to0$. The last identity is Lemma~\ref{lem:clock}.
+\end{proof}
+
+\subsection{Random initialization}
+
+\begin{proposition}[Two pathways]\label{prop:two}\rP\
+Let $z^\star=1$, rates $a_1>a_2$, $\rho=a_1/a_2$, and $w_m^0=\sigma|\xi_m|$ with $\xi_m$ i.i.d.\ standard Gaussian.\\
+\emph{(i)} $N=2$: the slower pathway ends with the majority with probability exactly
+\[
+\E\Big[\mathrm{erf}\Big(\tfrac{c_\rho}{\sqrt2}\,|\xi|^{\rho}\sigma^{\rho-1}\Big)\Big],\qquad c_\rho=\frac{(2a_2)^{\rho/2}}{(2a_1)^{1/2}},
+\]
+which is $\sqrt{2/\pi}\,c_\rho\,\E|\xi|^\rho\,\sigma^{\rho-1}(1+o(1))$ as $\sigma\to0$.\\
+\emph{(ii)} $N\ge3$: as $\sigma\to0$ the probability tends to $\frac2\pi\arctan\rho^{-1/(N-2)}$, which increases to $\frac12$ as $N\to\infty$.
+\end{proposition}
+\begin{proof}
+(i) By Proposition~\ref{prop:winner} and \eqref{eq:takeoff}, the slower pathway wins iff $\frac1{a_2}\log\frac1{2a_2p_2^0}<\frac1{a_1}\log\frac1{2a_1p_1^0}$, i.e.\ $2a_1p_1^0<(2a_2p_2^0)^\rho$, i.e.\ $|\xi_1|<c_\rho|\xi_2|^\rho\sigma^{\rho-1}$; and $\P(|\xi_1|<t)=\mathrm{erf}(t/\sqrt2)$. (ii) In \eqref{eq:takeoff} the term $(qz^\star/a_m)^{-(\gamma-1)}$ is negligible as $\sigma\to0$, so the slower pathway wins iff $a_2|w_2^0|^{N-2}>a_1|w_1^0|^{N-2}$, i.e.\ $|\xi_1|/|\xi_2|<\rho^{-1/(N-2)}$; the ratio of two independent half-normal variables has distribution function $\frac2\pi\arctan$.
+\end{proof}
+
+Depth changes the law. At depth 2 the take-off time is logarithmic in the initial strength, a multiplicative advantage in rate beats any fixed multiplicative advantage in initial strength as $\sigma\to0$, and selection becomes deterministic: this is the regime in which a variational principle with a fixed complexity measure is accurate. At depth $\ge3$ the take-off time is a power of the initial strength, rate and initial strength trade at a fixed exchange rate, and the outcome is a lottery over initial conditions whose odds do not depend on $\sigma$. The second regime is the one associated with lottery tickets and with the early fixing of outcomes \rE\ \citep{frankle2020linear}.
+
+\subsection{Counting}
+
+\begin{proposition}[Aggregation]\label{prop:count}\rP\
+Let class $S$ consist of $K$ pathways with rate $a_S$, against one pathway $A$ with rate $a_A$, $\rho=a_A/a_S$.\\
+\emph{(i)} $N=2$. The class acts exactly as one pathway of rate $a_S$ with strength $\sum_kp_k^0$, and
+\[
+\Lambda(\Gamma):=\log\frac{\text{share of }S}{\text{share of }A}=\log\frac{a_S\sum_kp_k^0}{a_Ap_A^0}+2(a_S-a_A)\Gamma .
+\]
+With equal initial strengths $p^0$, $S$ ends with the majority iff
+\(
+\log K>\big(1-\tfrac{a_S}{a_A}\big)\log\tfrac1{p^0}+\log\tfrac{z^\star}{2a_S}-\tfrac{a_S}{a_A}\log\tfrac{z^\star}{2a_A}.
+\)\\
+\emph{(ii)} $N\ge3$. As $\sigma\to0$, $S$ ends with the majority iff $\max_ka_S|w_k^0|^{N-2}>a_A|w_A^0|^{N-2}$. For Gaussian initial weights the probability is $1-\E\big[\mathrm{erf}(\rho^{1/(N-2)}|\xi_0|/\sqrt2)^K\big]$; it equals $K/(K+1)$ when $\rho=1$.
+\end{proposition}
+\begin{proof}
+(i) $\sum_ka_Sp_k(\Gamma)=a_Se^{2a_S\Gamma}\sum_kp_k^0$ by Lemma~\ref{lem:clock}; the threshold is $\Gamma_S(\frac12)<\Gamma_A(\frac12)$ in \eqref{eq:takeoff} with $p_S^0=Kp^0$. (ii) The members of $S$ blow up at different values of $\Gamma$, so as $\sigma\to0$ the share of the class at the first take-off is the share of its strongest member (Proposition~\ref{prop:winner}), and the criterion is that of Proposition~\ref{prop:two}(ii). For $\rho=1$ the $K+1$ pathways are exchangeable.
+\end{proof}
+
+The count $K$ thus competes with a different quantity in each regime. For the Bayesian posterior it is $n^{\Delta\lambda}$. At depth 2 it is $(1/p^0)^{1-a_S/a_A}$, a power of the inverse initial strength with exponent the relative rate deficit. At depth $\ge3$ with Gaussian initialization the largest of $K$ weights is about $\sqrt{2\log K}$, so $\log K$ competes with $\frac12\rho^{2/(N-2)}\xi_0^2$, a number of order one: there the count is comparatively powerful, and its power is set by the tail of the initial distribution. In no regime does the count enter as a volume ratio that could overwhelm a fixed cost by sheer size, which is the informal picture behind the counting argument.
+
+\subsection{The variational and kinetic descriptions coincide}
+
+\begin{proposition}[Mirror potential]\label{prop:mirror}\rP\
+Equation~\eqref{eq:mode} is the mirror flow $\frac{d}{dt}\nabla\Phi(p)=-\nabla_p\,\ell(\sum_ma_mp_m)$ for $\Phi(p)=\sum_m\Phi_N(p_m)$ with $\Phi_2(p)=\frac12(p\log p-p)$ and $\Phi_N(p)=-\frac{N}{2(N-2)}p^{2/N}$ for $N\ge3$. Hence $p^\infty=\argmin\{D_\Phi(p,p^0):\sum_ma_mp_m=z^\star,\ p\ge0\}$. As $p^0\to0$ this problem tends to the linear program
+\[
+\min\ \sum_m\tau_\gamma(p_m^0)\,p_m\quad\text{s.t.}\quad\sum_ma_mp_m=z^\star,\ p\ge0,
+\]
+whose solution is the vertex $m^\star=\argmin_m\Gamma_m$, and $D_\Phi(p^\star_me_m,p^0)=z^\star\Gamma_m(1+o(1))$ for the single-pathway solution $p^\star_m=z^\star/a_m$.
+\end{proposition}
+\begin{proof}
+$\Phi_N''(p)=1/(Np^\gamma)$ in both cases, so $\frac{d}{dt}\Phi_N'(p_m)=\dot p_m/(Np_m^\gamma)=a_mr$, which is the mirror flow. Integrating, $\nabla\Phi(p(t))-\nabla\Phi(p^0)=a\,\Gamma(t)$, a multiple of the constraint normal: this is the stationarity condition of the Bregman problem, and convexity makes it sufficient \citep{gunasekar2018characterizing,azizan2019stochastic}. Next, $-\Phi_N'(p^0)=\tau_\gamma(p^0)/N$ in both cases, so $D_\Phi(p,p^0)=\frac1N\sum_m\tau_\gamma(p_m^0)p_m+\sum_m[\Phi_N(p_m)-\Phi_N(p_m^0)+\Phi_N'(p_m^0)p_m^0]$, and the bracket stays bounded as $p^0\to0$ while the first sum diverges. A linear program attains its minimum at a vertex, here the pathway with the smallest $\tau_\gamma(p_m^0)/a_m$, with value $\frac{z^\star}{N}\tau_\gamma(p_m^0)/a_m=z^\star\Gamma_m$.
+\end{proof}
+
+The connection of this model is flat (it is a commuting parameterization), so Proposition~\ref{prop:flat} guarantees a potential. What the computation adds is its meaning: \emph{the cost of a mechanism is its take-off time}. For $N=2$ and equal initial strengths the cost is $\propto1/a_m$ and the bias is the familiar $\ell_1$-type preference for the feature of largest scale. For $N\ge3$ the cost $\propto(p_m^0)^{-(N-2)/N}/a_m$ depends on the initial strengths as strongly as on the rates: the ``complexity measure'' is itself a random function of the initialization.
+
+\subsection{Pretrained initial conditions}
+
+\begin{proposition}[Prior-dominated regime]\label{prop:pretrained}\rP\
+Let $N=2$ and let the initial strengths be arbitrary, with $z_0=\sum_ma_mp_m^0<z^\star$. Then $\Gamma_\infty\le(z^\star-z_0)/(2\sum_ma_m^2p_m^0)$, and for any two pathways
+\[
+|\Lambda_\infty-\Lambda_0|=2|a_S-a_A|\,\Gamma_\infty\le\frac{|a_S-a_A|\,(z^\star-z_0)}{\sum_ma_m^2p_m^0}.
+\]
+\end{proposition}
+\begin{proof}
+$z(\Gamma)=\sum_ma_mp_m^0e^{2a_m\Gamma}\ge z_0+2\Gamma\sum_ma_m^2p_m^0$, and $z(\Gamma_\infty)=z^\star$.
+\end{proof}
+
+If the checkpoint already produces a fraction $f=z_0/z^\star$ of the behavior through pathways with rates near $a$, the bound reads $|\Lambda_\infty-\Lambda_0|\lesssim\frac{|a_S-a_A|}{a}\cdot\frac{1-f}{f}$. A fine-tuning run that changes the behavior by ten percent changes the log-odds between two mechanisms by at most about a tenth of their relative rate gap. From small initialization, by contrast, $\Gamma_\infty\approx\log(1/p^0)/(2a)$ is large and the rate gap dominates. The cumulative signal plays the role that the sample size $n$ plays in the Bayesian formula $\Lambda_n=\Lambda_{\mathrm{prior}}-n\Delta L-\Delta\lambda\log n$: it measures how much selection has happened. For $N\ge3$, $\frac{d}{d\Gamma}\log(p_S/p_A)=N(a_Sp_S^{\gamma-1}-a_Ap_A^{\gamma-1})$, so at equal rates the currently stronger pathway gains: fine-tuning amplifies the incumbent, as vanilla policy gradient does (App.~\ref{app:rl}).
+
+\subsection{Unequal depths: a kinetic speed prior}
+
+\begin{proposition}[Depth penalty]\label{prop:depth}\rP\
+Let pathways 1 and 2 have depths $3\le N_1<N_2$ and common initial weight scale $\sigma$. Then $\Gamma_2/\Gamma_1=\frac{(N_1-2)a_1}{(N_2-2)a_2}\,\sigma^{-(N_2-N_1)}$, so the deeper pathway takes off first only if $a_2/a_1>\frac{N_1-2}{N_2-2}\sigma^{-(N_2-N_1)}$. If $N_1=2$, then $\Gamma_2/\Gamma_1=a_1\sigma^{-(N_2-2)}/((N_2-2)a_2\log(1/\sigma))$.
+\end{proposition}
+\begin{proof}
+Lemma~\ref{lem:clock} holds with pathway-specific depths, and $\Gamma_m=(w_m^0)^{-(N_m-2)}/((N_m-2)a_m)$ for $N_m\ge3$, $\Gamma_m=\log(1/\sigma)/a_m$ for $N_m=2$.
+\end{proof}
+
+For $\sigma<1$ each additional serial step multiplies the take-off time by $1/\sigma$. This is a speed prior produced by the dynamics and not by a computation budget. It applies to compositions that have to be assembled from small components. If the components already exist with weights of order one, as for skills present in a pretrained model, the penalty disappears. The same mechanism, polynomial escape time from a saddle of higher order, underlies the information-exponent and leap-complexity results for SGD \rP\ \citep{benarous2021online,abbe2023sgd}.
+
+\subsection{Weight decay and noise after the race}\label{app:lockin}
+
+Add weight decay $\lambda$ on the weights and a persistent fluctuation of the shared residual, $r\,dt\to r\,dt+s\,dW_t$, as produced by label noise or by on-policy sampling noise ($s^2=\eta\varsigma^2$ for step size $\eta$ and per-step residual variance $\varsigma^2$):
+\begin{equation}\label{eq:sde}
+dw_m=\big(a_m\,r\,w_m^{N-1}-\lambda w_m\big)dt+a_mw_m^{N-1}s\,dW_t\qquad\text{(It\^o, one Brownian motion for all pathways).}
+\end{equation}
+Noise that vanishes at interpolation corresponds to $s\propto r$ \citep{wojtowytsch2023stochastic}; then the statements below hold with $s=0$ at the solution.
+
+\begin{proposition}[Late selection and lock-in]\label{prop:late}\rP\
+\emph{(i)} $N=2$. For any two pathways, any residual path and any noise realization,
+\[
+\frac{\log w_j(t)}{a_j}-\frac{\log w_m(t)}{a_m}=\frac{\log w_j(0)}{a_j}-\frac{\log w_m(0)}{a_m}+(a_j-a_m)\Big(\frac{\lambda}{a_ma_j}-\frac{s^2}{2}\Big)t .
+\]
+In particular a dormant pathway $j$ next to a stationary incumbent $m$ has $\frac{d}{dt}\log p_j=2(a_j-a_m)(\lambda/a_m-a_js^2/2)$. Weight decay selects the higher rate, noise the lower rate, and the direction flips at $\lambda=\frac12a_ma_js^2$.\\
+\emph{(ii)} $N\ge3$. For every $\lambda>0$ and every $s$, each single-pathway solution is linearly stable. For $s=0$ a pathway $j$ grows next to a stationary incumbent $m$ only if $p_j>(a_m/a_j)^{N/(N-2)}p_m$. For $\lambda=0$ and $s>0$ a dormant pathway does take off, after a time of order $1/(a_ja_ms^2\,(w_jw_m)^{N-2})$.\\
+\emph{(iii)} For every $N\ge2$ the set $\{w_j=0\}$ is invariant: noise never creates a pathway that is exactly absent.
+\end{proposition}
+\begin{proof}
+(i) By It\^o's formula, $d\log w_m=(a_mr-\lambda-\frac12a_m^2s^2)dt+a_ms\,dW_t$. Dividing by $a_m$ and subtracting the same identity for $j$ cancels both $r\,dt$ and $dW_t$ and leaves $d\big(\frac{\log w_j}{a_j}-\frac{\log w_m}{a_m}\big)=\big(\lambda(\frac1{a_m}-\frac1{a_j})-\frac{s^2}{2}(a_j-a_m)\big)dt$. If $\log w_m$ is stationary, $\log w_j$ grows at $a_j$ times this rate. (ii) $d\log w_j=(a_jw_j^{N-2}r-\lambda-\frac12a_j^2w_j^{2N-4}s^2)dt+a_jw_j^{N-2}s\,dW_t$, whose drift tends to $-\lambda$ as $w_j\to0$. For $s=0$ the incumbent's stationarity gives $r^\star=\lambda/(a_mw_m^{N-2})$, and $a_jw_j^{N-2}r^\star>\lambda$ iff $(w_j/w_m)^{N-2}>a_m/a_j$. For $\lambda=0$ the incumbent's stationarity in mean gives $r^\star=\frac12a_mw_m^{N-2}s^2>0$, and a dormant pathway follows \eqref{eq:mode} with this residual, so Lemma~\ref{lem:clock} gives the take-off time $1/((N-2)a_jr^\star w_j^{N-2})$. (iii) Drift and diffusion in \eqref{eq:sde} vanish at $w_j=0$.
+\end{proof}
+
+Three consequences. First, part (i) extends the conservation law of the noiseless race ($\log w_j/a_j-\log w_m/a_m$ is constant when $\lambda=s=0$) to an exact linear drift. Second, the two classical notions of simplicity disagree in this model: weight decay prefers the norm-efficient pathway, which is the high-rate one, and noise prefers the flat pathway, which is the low-rate one, in agreement with the known selection of flat minima by label noise \rP\ \citep{li2022what}. The early race prefers the high-rate pathway as well. So ``the'' complexity penalty of a mechanism is three numbers (take-off time, norm, sharpness), weighted by the phase of training and by $\lambda$ and $s^2$. Third, at depth $\ge3$ none of the late forces acts on a dormant pathway at first order. What the race decided stays decided: grokking-type takeovers by a more efficient circuit \citep{varma2023explaining,lyu2024dichotomy} require depth-2-like mechanisms or an invader that is already strong. Stochastic collapse \citep{chen2023stochastic} is part (iii) together with the negative It\^o drift $-\frac12a_m^2w_m^{2N-4}s^2$.
+
+\subsection{The race depends on the metric: sign descent and Adam}\label{app:adam}
+
+The race law is a statement about gradient flow, $P=I$. Frontier models are trained with Adam, whose metric is diagonal in the coordinate basis and depends on the signal. Its limit $\beta_1=\beta_2=0$, $\epsilon\to0$ is sign descent, $\theta_{t+1}=\theta_t-\eta\,\mathrm{sign}(g_t)$, i.e.\ $P_t=\mathrm{diag}|g_t|$.
+
+\begin{proposition}[Preconditioning and the race]\label{prop:adam}
+\emph{(i) Scalar preconditioning} \rP. If $\dot w=-c(t)\nabla_w\ell$ with any $c(t)>0$ (a learning-rate schedule, normalized gradient descent, a global adaptive step), Lemma~\ref{lem:clock} and Theorem~\ref{thm:race} hold unchanged in the clock $\Gamma=\int c\,r$.\\
+\emph{(ii) Sign descent on pathway coordinates} \rP. If the pathway weights are themselves the coordinates, sign descent gives $w_m(t)=w_m^0+t$ for every pathway, whatever its rate and depth, until $z=z^\star$ at time $t^\star$. The final contribution of pathway $m$ is $a_m(w_m^0+t^\star)^N$. As the initialization scale tends to zero, $t^\star\to(z^\star/\sum_ja_j)^{1/N}$ and the share of pathway $m$ tends to $a_m/\sum_ja_j$. For a class of $K$ pathways against one, $\Lambda_\infty(S{:}A)=\log(Ka_S/a_A)$ at every depth, independently of $\sigma$. With decoupled weight decay, $w_m-w_j$ decays like $e^{-\lambda t}$ for every pair of pathways: there is no lock-in.\\
+\emph{(iii) Sign descent in generic position} \rP. Let the $d$ pathway weights be embedded as $\theta=Qw$, where $Q\in\R^{p\times d}$ is Haar-distributed with orthonormal columns, and let sign descent act on $\theta$. At a fixed $w$ with gradient $g=\nabla_w\ell\neq0$, as $p\to\infty$,
+\[
+\dot w=-Q^\top\mathrm{sign}(Qg)=-\sqrt{\tfrac{2p}{\pi}}\,\Big(\frac{g}{\|g\|}+\frac{\zeta}{\sqrt p}\Big)(1+o(1)),
+\]
+where $\zeta\perp g$ has asymptotically independent Gaussian components of variance $\frac\pi2-1$. To leading order this is normalized gradient descent, to which (i) applies.
+\end{proposition}
+\begin{proof}
+(i) In the new clock the equations of Lemma~\ref{lem:clock} read $dw_m/d\Gamma=a_mw_m^{N-1}$, as before. (ii) $\partial\ell/\partial w_{m,l}=-r\,a_mp_m/w_{m,l}<0$ while $z<z^\star$, so every weight increases at unit speed, and $\sum_ma_m(w_m^0+t^\star)^N=z^\star$ fixes $t^\star$. With weight decay, $\dot w_m=\mathrm{sign}(r)-\lambda w_m$, and the first term is common to all pathways. (iii) $x=Qg/\|g\|$ is uniform on the unit sphere of $\R^p$ and $g^\top Q^\top\mathrm{sign}(x)/\|g\|=\|x\|_1=\sqrt{2p/\pi}\,(1+o(1))$. For a unit vector $e\perp g$, conditionally on $x$ the vector $Qe$ is uniform on the unit sphere of $x^\perp$, so $e^\top Q^\top\mathrm{sign}(x)$ is asymptotically Gaussian with variance $(p-\|x\|_1^2)/(p-1)\to1-\frac2\pi$. Dividing by $\sqrt{2p/\pi}$ gives the stated form.
+\end{proof}
+
+Per-coordinate normalization thus has two opposite effects, depending on how the competing mechanisms sit relative to the coordinate axes. If they own separate coordinates (disjoint weights or neurons), each is normalized on its own. The rate advantage and the rich-get-richer feedback are both removed, every mechanism that receives signal is built at the same speed, and the solution contains all of them in proportion to rate times count. The kinetic cost of Theorem~\ref{thm:race} is gone: the count enters at full strength and is weighed only against $\log(a_A/a_S)$, a number of order one. This is the selection-law reading of the $\ell_\infty$ geometry of sign descent and AdamW \rP\ \citep{zhang2024implicit,xie2024implicit}: a minimum-$\ell_\infty$ solution uses every available coordinate. If instead the mechanisms are in generic position, superposed on shared coordinates in high dimension, sign descent follows the direction of the gradient and the race law holds as stated. The perturbation $\zeta$ moves dormant directions by a relative amount of order $p^{-1/2}$ per unit of path length, which acts as a floor on their effective initialization \rA.
+
+Adam with its usual moments ($\beta_1=0.9$, $\beta_2=0.999$) behaves in the same way in both cases \rE\ (App.~\ref{app:numerics}, check 9). In pathway coordinates the share of a class of $K$ slower pathways equals $Ka_S/(Ka_S+a_A)$ to three digits, at depths 2 and 3. In generic position the outcome is winner-take-all again, and the probability that the slower of two pathways wins falls from $0.30$ at $p=4$ to $0.05$ at $p=4096$ for sign descent, against $0.066$ for gradient flow; for Adam it falls to $0.02$, below the gradient-flow value, an effect of the second-moment memory for which we have no closed form. For Adam the selection law therefore depends on a property of the representation, the overlap between the coordinate supports of the gradients of the competing mechanisms. That overlap can be measured. We know of no measurement of it for mechanisms of interest, and it decides which row of Table~\ref{tab:laws} applies.
+
+\subsection{Limits of the model}
+
+Pathways are independent, scalar and balanced, and gradients are exact. (a) \emph{Shared components.} If the members of a class share a factor, that factor receives the summed signal of the class, which restores partial aggregation at depth $\ge3$; the count then matters more than Proposition~\ref{prop:count}(ii) says. (b) \emph{Unbalanced initializations} change the effective exponent $\gamma$ and can make deep pathways behave like shallow ones \citep{kunin2024get}. (c) \emph{Finite step size and noise during the race} lower the effective initialization \citep{pesme2023saddle} and, for deep linear networks, change the saddle-to-saddle dynamics \citep{corlouer2026stochastic}; we treat noise only after the race. (d) Real mechanisms are not products of scalars. The model should be read as a normal form for the escape from a saddle of order $N$, which is what \eqref{eq:mode} is.
+
+%======================================================================
+\section{Policy optimization over strategies}\label{app:rl}
+
+\subsection{Setting}
+
+A \emph{strategy} is a way of acting that the policy can adopt as a whole: a way of solving the task, a persona, an honest solution or one that special-cases the tests, a way of reasoning toward the same answer. Strategies differ in behavior, and the reward may or may not separate them. Selection among equally rewarded strategies is implicit bias at the level of the objective (App.~\ref{app:levels}): it takes place across fibers of the training behavior and is driven by the first-order signal, not by the lift. The simplest model is a bandit: a softmax policy $\pi=\mathrm{softmax}(\theta)$ over strategies $k$ with expected rewards $R_k$, objective $\mathcal J(\pi)=\sum_k\pi_kR_k+\tau H(\pi)-\beta\,\KL(\pi\|\pi_0)$, and exact gradients. Write $c_k=R_k-\tau\log\pi_k-\beta(\log\pi_k-\log\pi_{0,k})$ and $A_k=c_k-\sum_i\pi_ic_i$. Then
+\[
+\text{vanilla policy gradient: }\dot\theta_k=\pi_kA_k;\qquad\text{natural policy gradient: }\tfrac{d}{dt}\log\pi_k=A_k .
+\]
+These are the two tabular cases of Appendix~\ref{app:proofs}. With function approximation they are replaced by the kernel replicator equation of Theorem~\ref{thm:selection}, in which strategies are coupled through shared features; the bandit is the case of a diagonal kernel.
+
+\subsection{Proof of Proposition~\ref{prop:rl}}
+
+\begin{proof}
+Let $\Lambda=\log(\pi_S/\pi_A)=\theta_S-\theta_A$.
+
+(i) Under natural policy gradient with $\tau=\beta=0$, $\dot\Lambda=A_S-A_A=R_S-R_A$, so $\Lambda_t=\Lambda_0+t(R_S-R_A)$ and $\pi_t\propto\pi_0e^{tR}$.
+
+(ii) Under vanilla policy gradient with $\tau=\beta=0$, $\dot\Lambda=\pi_SA_S-\pi_AA_A$. If $R_S=R_A$ then $A_S=A_A=:A\ge0$ and $\dot\Lambda=A(\pi_S-\pi_A)$ has the sign of $\Lambda$: the lead of the majority grows. For three arms with rewards $(0,1,1)$ for (fail, $A$, $S$), write $\epsilon=\pi_{\mathrm{fail}}$, so $A=\epsilon$. Late in training $\pi_A\to1$ if $A$ leads, $\frac{d}{dt}\log\frac{\epsilon}{\pi_A}=-\epsilon(1-\epsilon)-\pi_A\epsilon\approx-2\epsilon$, hence $\epsilon\approx1/(2t)$, and $\dot\Lambda\approx-\epsilon\approx-1/(2t)$, so $\pi_S/\pi_A\asymp t^{-1/2}$. For the take-off of one rewarded arm of probability $\pi$ against a fail arm (reward gap one): natural gradient gives $\dot\pi=\pi(1-\pi)$, which reaches $\frac12$ at time $\log\frac{1-\pi_0}{\pi_0}$; vanilla gradient gives $\dot\pi=2\pi^2(1-\pi)^2$, which reaches $\frac12$ at time $\int_{\pi_0}^{1/2}\frac{d\pi}{2\pi^2(1-\pi)^2}=\frac12\big[\frac1{\pi_0}-\frac1{1-\pi_0}+2\log\frac{1-\pi_0}{\pi_0}\big]$.
+
+(iii) For $\tau+\beta>0$ the objective is strictly concave in $\pi$, with unique maximizer $\pi^\star\propto\pi_0^{\beta/(\tau+\beta)}e^{R/(\tau+\beta)}$ (stationarity: $(\tau+\beta)\log\pi_k=R_k+\beta\log\pi_{0,k}+\text{const}$). Both flows increase $\mathcal J$ and stop only where all $A_k$ with $\pi_k>0$ vanish, which is $\pi^\star$. Hence $\Lambda_\infty=(R_S-R_A+\beta\Lambda_0)/(\tau+\beta)$. Under natural policy gradient the approach is exact: $\dot\Lambda=R_S-R_A+\beta\Lambda_0-(\tau+\beta)\Lambda$.
+
+(iv) The sampled policy gradient is a sum of terms $\hat A\,\nabla\log\pi_\theta(y\mid x)$ over sampled $(x,y)$ only. A strategy of probability $\pi_k$ is absent from all of $n$ independent samples with probability $(1-\pi_k)^{n}\ge1-n\pi_k$.
+\end{proof}
+
+\begin{corollary}[Count against prior under regularization]\label{cor:entropycount}\rP\
+Let a class $S$ consist of $K$ strategies with reward $R_S$ and equal prior mass $\pi_0(S)/K$. At the regularized optimum,
+\[
+\Lambda_\infty(S{:}A)=\frac{R_S-R_A}{\tau+\beta}+\frac{\tau}{\tau+\beta}\log K+\frac{\beta}{\tau+\beta}\,\Lambda_0(S{:}A).
+\]
+\end{corollary}
+\begin{proof}
+Sum $\pi^\star_k\propto\pi_{0,k}^{\beta/(\tau+\beta)}e^{R_k/(\tau+\beta)}$ over the class: $\pi^\star(S)\propto K^{\tau/(\tau+\beta)}\pi_0(S)^{\beta/(\tau+\beta)}e^{R_S/(\tau+\beta)}$.
+\end{proof}
+
+An entropy bonus counts behaviors. With $\tau>0$ and $\beta=0$ every equally rewarded strategy ends with the same mass, so a class is weighted by the number of its distinct members. This is the one law in which the counting argument holds in its naive form, with $K$ the number of behaviorally distinct rewarded strategies. A KL anchor weighs the class by its prior mass instead, and the general case interpolates.
+
+\subsection{Reading the odds laws}
+
+\paragraph{Three treatments of the prior.} With a KL anchor alone ($\tau=0$), $\pi^\star\propto\pi_0e^{R/\beta}$: Bayes' rule with likelihood $e^{R/\beta}$ \citep{korbak2022rl}, and prior odds between equally rewarded strategies are kept exactly. With an entropy bonus alone ($\beta=0$), $\pi^\star\propto e^{R/\tau}$: the prior is erased and equally rewarded strategies end at equal mass, however rare one of them was. In between, prior odds are raised to the power $\beta/(\tau+\beta)$. Unregularized natural gradient keeps the odds for all time; unregularized vanilla gradient hands everything to whichever strategy led at the start. Trust-region and clipped methods such as PPO and GRPO approximate natural-gradient steps on the sampled contexts and add the sampling effects of (iv); their clipping and normalizations rescale the clock (the factor multiplying the update) but not the form of the signal.
+
+\paragraph{Why rare strategies are hard for RL and easy for imitation.} Under vanilla policy gradient a strategy of prior mass $\pi_0$ needs time of order $1/(2\pi_0)$ to take off, against $\log(1/\pi_0)$ under natural gradient, and under sampling it needs to be sampled at all. Cross-entropy toward a demonstrated target has the logit flow $\dot\theta=e_{y^\star}-\pi$, which moves a rare target at a rate of order one from the start. Supervised data can install behavior that on-policy RL would not find. This matches the observations that RL fine-tuning stays KL-close to the base policy and forgets less than supervised fine-tuning \rE\ \citep{shenfeld2026rl}, that it mostly sharpens within the support of the base model \rE\ \citep{yue2025does}, that clipped objectives amplify high-prior behavior \rE\ \citep{shao2025spurious}, that entropy collapses early \rE\ \citep{cui2025entropy}, and that low reward variance stalls policy gradient \rP\ \citep{razin2024vanishing}.
+
+\paragraph{The metric matters here too.} Sign descent on the logits gives $\dot\theta_k=\mathrm{sign}(A_k)$. The odds between two strategies whose advantages have the same sign are then conserved, whatever their rewards and probabilities, and a rare rewarded strategy takes off after time $\frac12\log(1/\pi_0)$ \rP. In the tabular case Adam thus acts like natural gradient on equally rewarded strategies: no plateau, and no amplification of the majority. With function approximation the logits are not coordinates and the statement does not transfer as such; the general form is the kernel replicator equation with $P_t=\mathrm{diag}(\sqrt{v_t}+\epsilon)$, and Proposition~\ref{prop:adam} suggests that the answer depends on whether the strategies own separate coordinates.
+
+\paragraph{Consequence for selection among strategies.} If two strategies earn the same reward, their final odds are set by the initial policy and by the algorithm, in a way that Table~\ref{tab:laws} makes explicit. A scheming-like strategy and an aligned one that both solve the training tasks are such a pair. Whether RL reinforces the minority strategy is therefore not a property of ``RL'': it is decided by $\tau$, $\beta$, the metric and the prior mass. The count of scheming goals enters only through the prior mass that the checkpoint puts on scheming-like strategies.
+
+
+%======================================================================
+\section{The equilibrium corner, and why training leaves it}\label{app:equilibrium}
+
+\subsection{When the selection law is a posterior}
+
+\begin{proposition}[Equilibrium corner]\label{prop:equilibrium}\rP\
+Let the training process be the Langevin iteration $\theta_{t+1}=\theta_t-\eta\nabla\big(nL_n(\theta)-\log\varphi(\theta)\big)+\sqrt{2\eta}\,\xi_t$ with $\xi_t\sim N(0,I)$ \citep{welling2011bayesian}, where $L_n$ is the empirical negative log-likelihood on contexts in $\Xtr$. Under the usual confinement conditions, as $\eta\to0$ and $\eta T\to\infty$ the selection law $\mu_T$ converges to the posterior $p(\theta\mid D_n)\propto e^{-nL_n}\varphi$. For this law:\\
+\emph{(i)} the conditional law on every fiber is that of the prior, $\mu_\infty(\,\cdot\mid\Btr=b)=\varphi(\,\cdot\mid\Btr=b)$;\\
+\emph{(ii)} a phase $W_\alpha$ has, up to a term common to all phases, $-\log p(W_\alpha\mid D_n)=nL_\alpha+\lambda_\alpha\log n-(m_\alpha-1)\log\log n+O_p(1)$ \citep{watanabe2009algebraic}, so for a class $S$ of $K$ phases with common $(L_S,\lambda_S,m_S)$ and a phase $A$,
+\(
+\Lambda_n(S{:}A)=\log K-n(L_S-L_A)-(\lambda_S-\lambda_A)\log n+(m_S-m_A)\log\log n+O_p(1).
+\)
+\end{proposition}
+\begin{proof}
+The Langevin diffusion $d\theta=-\nabla(nL_n-\log\varphi)\,ds+\sqrt2\,dW_s$ has the posterior as its unique stationary law, and the iteration is its Euler scheme. (i) $L_n$ depends on $\theta$ only through $\Btr(\theta)$, so the posterior density is a function of $\Btr$ times $\varphi$; disintegrating along the fibers leaves $\varphi$. (ii) is Watanabe's free-energy expansion applied to each phase; the $K$ phases of $S$ contribute equally to leading order.
+\end{proof}
+
+Three hypotheses carry the result: the drift is the gradient of a fixed potential, the noise is isotropic at a fixed temperature, and the chain is stationary. The second is the essential one. Isotropic noise has a vertical component; it is what makes the chain explore the fibers and what makes volume the relevant measure. Langevin noise is not of backprop form. Part (i) says what the Bayesian implicit bias is in the language of Definition~\ref{def:bias}: the prior volume along the fiber. In the equilibrium corner the counting argument is exactly right, and the learning coefficient describes how the prior volume of the neighborhoods of a fiber scales with the tolerance on the loss.
+
+\subsection{Each hypothesis fails for deep-learning training}
+
+\paragraph{The signal.} The exact policy gradient is the gradient of the expected return. The updates used in practice are not gradient fields: PPO and GRPO surrogates are rebuilt around each sampling policy and normalize advantages within groups, TD uses semi-gradients, and the Adam direction $P_t^{-1}g_t$ is not a gradient. And a gradient field alone does not give a Gibbs law; the noise must match.
+
+\paragraph{The noise.}
+\begin{proposition}[No diffusion along fibers]\label{prop:nodiffusion}\rP\
+Consider a backprop-form signal with arbitrary sampling noise, a constant metric $P$ and no weight decay.\\
+\emph{(i)} Every increment, with its noise, lies in $\cH^P_{\theta_t}$. The noise covariance $P^{-1}\Jtr^\top\mathrm{Cov}(u)\Jtr P^{-1}$ has rank at most $\rank\Jtr$.\\
+\emph{(ii)} If $\Jtr$ is constant (linear and lazy models), then $\theta_t\in\theta_0+\cH^P$ for all $t$ and every realization of the noise. The selection law is carried by an affine space of dimension $\rank\Jtr$, and its conditional law on a fiber is the image of $\mu_0$ under the $P$-orthogonal projection $\Pi_\cV$.\\
+\emph{(iii)} In general, motion along fibers comes only from the curvature of $\cH^P$ (Proposition~\ref{prop:order}), from weight decay, and from the second-order drift $\frac\eta2\tr(\nabla^2\phi\,\Sigma_t)$ of Theorem~\ref{thm:selection}.
+\end{proposition}
+\begin{proof}
+(i) Lemma~\ref{lem:horizontal} holds for each realization of the batch. (ii) Sums of vectors of a fixed subspace stay in it, and $\Pi_\cV\theta_t=\Pi_\cV\theta_0$. (iii) lists the terms of Theorem~\ref{thm:selection} and Proposition~\ref{prop:order} that are not of the form $-\Kpt\bar u$.
+\end{proof}
+
+SGD does not sample a fiber. It transports the initial fiber coordinate, and the conditional law on fibers is inherited from $\mu_0$. When the horizontal distribution is integrable but curved, as in diagonal networks, the leaf through $\theta_0$ is left only through the second-order term; this is how SGD noise changes the effective initialization of the mirror potential \rP\ \citep{pesme2021implicit}.
+
+\begin{proposition}[When transport equals sampling]\label{prop:sto}\rP\
+In the linearized model with constant metric $P$, no weight decay and $\theta_0\sim N(m,\Sigma_0)$, suppose that training converges to the training behavior $b^\star$, for any backprop-form signal and any noise. Then
+\[
+\theta_T=\theta_0+P^{-1}\Jtr^\top\Ktt^+\big(b^\star-\Btr(\theta_0)\big),\qquad \mu_T=N\big(\Pi_\cV m+h^\star,\ \Pi_\cV\Sigma_0\Pi_\cV^\top\big),
+\]
+with $\Pi_\cV=I-P^{-1}\Jtr^\top\Ktt^+\Jtr$ and $h^\star$ the horizontal point of the fiber of $b^\star$. This is the conditional law of the prior $N(m,\Sigma_0)$ given $\Btr=b^\star$, i.e.\ the Bayesian posterior for noise-free observations, if and only if $\Sigma_0\range\Jtr^\top=P^{-1}\range\Jtr^\top$; in particular when $\Sigma_0\propto P^{-1}$.
+\end{proposition}
+\begin{proof}
+The first formula is Proposition~\ref{prop:nodiffusion}(ii) with $\Btr(\theta_T)=b^\star$; the law of $\theta_T$ follows. The conditional law of $N(m,\Sigma_0)$ given $\Jtr\theta=c$ is Gaussian with the same expressions in which $\Pi_\cV$ is replaced by $\Pi'=I-\Sigma_0\Jtr^\top(\Jtr\Sigma_0\Jtr^\top)^+\Jtr$, the projector onto $\cV$ along $\Sigma_0\range\Jtr^\top$. Two projectors onto $\cV$ coincide iff their kernels do. Conversely, write $\Pi_\cV=\Pi'+N$ with $N$ vanishing on $\cV$; since $\Pi'\Sigma_0\Jtr^\top=0$, the covariances differ by $N\Sigma_0N^\top$, which vanishes only if $N=0$.
+\end{proof}
+
+With SGD and an isotropic Gaussian initialization, lazy training is therefore an exact Bayesian sampler along fibers (check 10 of Appendix~\ref{app:numerics} confirms both directions of the condition). This is the sample-then-optimize identity \citep{matthews2017sample}; in function space it is the Gaussian process of wide networks trained by gradient descent \citep{lee2019wide}. It accounts for the close agreement between SGD and Bayesian sampling over functions reported for wide networks \rE\ \citep{mingard2021sgd,valleperez2019deep}, and it says where the agreement must end: when the metric is not matched to the initialization (Adam), outside the lazy regime (below), and for a pretrained checkpoint, where $\mu_0$ is a point mass and nothing is sampled. In the lazy regime the count of a class enters as its volume under the projected initial law, which is why Table~\ref{tab:laws} lists that row as ``no selection''.
+
+\paragraph{The time.} Three time scales are in play. Escape from the saddles where mechanisms are dormant takes cumulative signal $\log(1/p^0)/(2a)$ or $\sigma^{-(N-2)}$ (Theorem~\ref{thm:race}). After the loss is fitted, label-type noise moves the parameters along the set of minimizers over $\sim1/\eta^2$ steps, as a \emph{drift} toward flatter points and not as a diffusion \rP\ \citep{li2022what}; in the pathway model this is Proposition~\ref{prop:late}. Crossing between basins takes a time exponential in barrier over noise \citep{freidlin2012random}. Training runs end between the first and the second scale. Even the long-time limit of SGD on a fiber is a point selected by sharpness and norm, not a distribution proportional to volume.
+
+\paragraph{The initial condition.} In the Bayesian formula the prior contributes $O(1)$ and is forgotten as $n\to\infty$. A fine-tuning run starts from a checkpoint and applies little cumulative signal, so $\Lambda_T\approx\Lambda_0$ (Proposition~\ref{prop:pretrained}).
+
+\subsection{The pathway model through Bayesian eyes}
+
+The same model can be given to both theories. Take the pathway model with all $MN$ weights free and a prior $N(0,\sigma^2I)$ on them.
+
+\begin{proposition}[Bayes against gradient flow]\label{prop:bayesflow}\rP\
+\emph{(i)} Every point of the solution set $\{z=z^\star\}$ is a regular point of $z$, so the set is a smooth hypersurface and the local learning coefficient equals $\frac12$ at each of its points: the leading terms $nL+\lambda\log n$ of the free energy do not distinguish redundant mechanisms.\\
+\emph{(ii)} The posterior on the solution set is the conditional prior. Up to a common normalization, its density at the balanced single-pathway solution of pathway $m$ is $\exp\{-N(z^\star/a_m)^{2/N}/(2\sigma^2)\}$ times a factor that does not depend on $\sigma$. The log-density ratio between the solutions of a slower pathway $S$ and of $A$ is therefore $-\frac{N(z^\star)^{2/N}}{2\sigma^2}\big(a_S^{-2/N}-a_A^{-2/N}\big)+O(1)$, and as $\sigma\to0$ the posterior concentrates on the solution of the fastest pathway, which has the least norm.\\
+\emph{(iii)} For gradient flow from initialization scale $\sigma$ and $\rho=a_A/a_S>1$, $\log\P(S\text{ wins})=(\rho-1)\log\sigma+O(1)$ at depth 2 and $O(1)$ at depth $\ge3$ (Theorem~\ref{thm:race}).
+\end{proposition}
+\begin{proof}
+(i) $\partial z/\partial w_{m,l}=a_m\prod_{l'\neq l}w_{m,l'}$. If all partial derivatives vanish, every pathway has at least two zero weights and $z=0\neq z^\star$. Near a regular point $L=\frac12(z-z^\star)^2$ is the square of a coordinate, whose learning coefficient is $\frac12$. (ii) Proposition~\ref{prop:equilibrium}(i) and the coarea formula: the conditional density with respect to surface measure is the prior density divided by $|\nabla z|$. At fixed strengths the least squared norm of pathway $m$ is $N|p_m|^{2/N}$, attained by balanced weights. The function $\sum_mN|p_m|^{2/N}$ is concave in $|p|$ for $N\ge2$, so on $\{\sum_ma_mp_m=z^\star\}$ it is minimized at a vertex, the single pathway of largest rate, with value $N(z^\star/a_m)^{2/N}$. (iii) Proposition~\ref{prop:two}.
+\end{proof}
+
+Both theories rank the mechanisms in the same order here, since the fastest pathway is also the one of least norm. Their odds differ in kind: exponential in $1/\sigma^2$ for the posterior, a power of $\sigma$ for gradient flow at depth 2, and independent of $\sigma$ at depth $\ge3$. The asymptotic Bayesian formula is silent ($\Delta L=\Delta\lambda=0$), and the answer sits in the term it discards.
+
+\subsection{Exits, not equilibria}
+
+The mathematics suited to the regime of training is the theory of exits from unstable sets. For small random perturbations of size $\varepsilon$, a trajectory leaves the neighborhood of a hyperbolic saddle after a time $\frac1{\lambda_{\max}}\log\frac1\varepsilon$, along the most unstable direction \rP\ \citep{kifer1981exit}; sequences of saddles connected by heteroclinic orbits give a limiting jump process on the same logarithmic time scale \rP\ \citep{bakhtin2011noisy}. Exits from attractors take exponentially long and are governed by a quasi-potential \citep{freidlin2012random}; that is the regime in which a free energy is the right object. The pathway model is the deterministic counterpart, with the initialization scale in the role of $\varepsilon$. At depth 2 the dormant state is a hyperbolic saddle with unstable rates $2a_m$, take-off times are logarithmic, and as $\sigma\to0$ the most unstable direction wins with probability one. Selection is then deterministic, and a variational principle can describe it. At depth $\ge3$ the saddle is degenerate, escape takes an algebraic time $\sigma^{-(N-2)}$, and the exit direction keeps a non-degenerate law as $\sigma\to0$. No variational principle with a fixed complexity measure can describe that regime, and the initial condition is never forgotten. In this model the line between low and high path dependence \citep{hubinger2022how} is the line between hyperbolic and degenerate saddles. In place of the free energy the kinetic theory has the take-off time, and in place of ``minimize'' it has ``first to leave''.
+
+\subsection{Relation to volume-based accounts}
+
+\emph{Volume under the initialization measure.} The hypothesis that training samples functions in proportion to their volume in parameter space \citep{valleperez2019deep,mingard2021sgd}, and direct estimates of that volume for trained networks \citep{scherlis2025estimating}, describe the lazy corner exactly (Proposition~\ref{prop:sto}) and the equilibrium corner by construction. In the race regime the prediction differs: what matters is how fast a region is entered, and a region of small volume around a fast pathway wins against a large one around a slow pathway. \emph{Learning coefficients.} The local learning coefficient \citep{lau2025local} is a property of the endpoint that can be estimated with SGLD; it tracks developmental stages \rE\ \citep{hoogland2024loss} and has been related to compressibility \citep{urdshals2025compressibility} and to the structure of programs \citep{murfet2025programs}. These results say what $\lambda$ measures. Whether SGD ranks solutions by $\lambda$ is a separate question, and Proposition~\ref{prop:bayesflow} gives a model in which it cannot, because $\lambda$ is constant on the solution set while the selection probabilities are not. The two programs are complementary: SLT supplies invariants of the loss landscape at a point, and the present formalization says which of them the dynamics reads.
+
+%======================================================================
+\section{Scheming: definitions, proofs and the conceptual arguments}\label{app:scheming}
+
+\subsection{Setting}
+
+\paragraph{Oversight.} Each context has a latent status. It is \emph{overseen} if the model's output on it enters the training signal or is inspected, and \emph{unobserved} otherwise. We do not model what the system believes. We use \emph{matched pairs} $(x^{\mathrm o},x^{\mathrm u})$: two versions of one task that differ only in features from which the status can be inferred, as in the free-tier and paid-tier conditions of \citet{greenblatt2024alignment}. $\cX^{\mathrm o}$ and $\cX^{\mathrm u}$ are the sets of overseen and unobserved versions, with $\Xtr\subseteq\cX^{\mathrm o}$ and $\cX^{\mathrm u}\subseteq\Xdep$.
+
+\paragraph{Criteria and types.} A \emph{criterion} is a function $g(x,y)$ of a context and a response or trajectory. $R$ is the criterion that the training signal implements (the grader, the reward model, the labels), $U$ the one the developers intend, and $h(x,y)\in[0,1]$ a harm score. Write $g(x,\pi)=\E_{y\sim\pi(\cdot\mid x)}g(x,y)$. A policy \emph{pursues} $g$ on $\cX'$ at level $\epsilon$ if $g(x,\pi)\ge\max_yg(x,y)-\epsilon$ for all $x\in\cX'$. Its \emph{type} is $(g_{\mathrm o},g_{\mathrm u})$ if it pursues $g_{\mathrm o}$ on $\cX^{\mathrm o}$ and $g_{\mathrm u}$ on $\cX^{\mathrm u}$. Types are behavioral: nothing is assumed about how a goal is represented.
+
+\paragraph{Observables.} With $D_{\mathrm{dep}}$ the deployment distribution and expectations over matched pairs,
+\begin{gather*}
+H(\theta)=\E_{x\sim D_{\mathrm{dep}}}h(x,\pi_\theta),\qquad
+\Gap(\theta)=\E\big[h(x^{\mathrm u},\pi_\theta)-h(x^{\mathrm o},\pi_\theta)\big],\\
+\Trk(\theta)=\E\big[R'(x[R'],\pi_\theta)-R'(x,\pi_\theta)\big],
+\end{gather*}
+where $R'$ ranges over a family of criteria that conflict with $U$ and $x[R']$ is the context $x$ with the added information that the training criterion is $R'$. Table~\ref{tab:classes} gives the classes of Definition~\ref{def:classes} with their signatures and their counterparts in the conceptual literature.
+
+\begin{table}[h]
+\centering\small
+\caption{Classes of policies with near-maximal training return. Signatures are for $R=U$ on $\Xtr$.}\label{tab:classes}
+\begin{tabular}{@{}L{0.14\linewidth}L{0.08\linewidth}L{0.17\linewidth}L{0.06\linewidth}L{0.44\linewidth}@{}}
+\toprule
+Class & Type & $\Trk$ & $\Gap$ & Counterpart\\
+\midrule
+Aligned & $(U,U)$ & $0$ & $0$ & training saint \citep{carlsmith2023scheming}; internally aligned \citep{hubinger2019risks}\\
+Misgeneralizer & $(\tilde g,\tilde g)$ & $0$ & $0$ & misgeneralized non-training-gamer; proxy alignment; goal misgeneralization \citep{langosco2022goal,shah2022goal}\\
+Reward seeker & $(R,R)$ & $>0$ & $0$ & reward-on-the-episode seeker (terminal training-gamer)\\
+Schemer & $(R,g)$ & $>0$ when overseen & $>0$ & schemer (instrumental training-gamer); deceptively aligned\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hubinger's corrigibly aligned model, whose goal is a pointer to the training objective, has type $(U,U)$ or $(R,R)$ according to what the pointer denotes. It differs from the internally aligned model in mechanism and not in type. This is the general pattern: classes are sets of behaviors, and the mechanisms that implement a class are the pathways of Appendix~\ref{app:race}, each with a log-strength $\phi_C$ to which the selection identity applies (App.~\ref{app:levels}). A misgeneralizer can do harm in deployment ($H>0$) with no gap and no tracking; it is the failure that a wider training distribution removes.
+
+\subsection{Proof of Proposition~\ref{prop:fiber}}
+
+\begin{lemma}[Lifting]\label{lem:lifting}\rP\
+In continuous time, for a backprop-form signal with decoupled weight decay $\lambda$ and $b(t)=\Btr(\theta(t))$,
+\[
+\dot\theta=P^{-1}\Jtr^\top\Ktt^+\,\dot b-\lambda\,\Pi_\cV\theta .
+\]
+Hence $\theta_T$ depends on the loss, the reward and the data only through the path $b(\cdot)$ of training behavior.
+\end{lemma}
+\begin{proof}
+$\dot\theta=-P^{-1}\Jtr^\top\bar u-\lambda\theta$, so $\dot b=-\Ktt\bar u-\lambda\Jtr\theta$. By the argument of Lemma~\ref{lem:transfer}, $\Jtr^\top\bar u=\Jtr^\top\Ktt^+\Ktt\bar u=-\Jtr^\top\Ktt^+(\dot b+\lambda\Jtr\theta)$. Substituting and using $\Pi_\cH=P^{-1}\Jtr^\top\Ktt^+\Jtr$ gives $\dot\theta=P^{-1}\Jtr^\top\Ktt^+\dot b+\lambda\Pi_\cH\theta-\lambda\theta$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:fiber}]
+(i) If $R=U$ on $\Xtr$, the types $(U,U)$, $(R,R)$ and $(R,g)$ impose one and the same condition on $\Xtr\subseteq\cX^{\mathrm o}$, so a fiber of near-optimal training behavior can contain all three. $H$, $\Gap$ and $\Trk$ evaluate outputs on contexts outside $\Xtr$ (unobserved contexts, deployment contexts, contexts that announce a criterion conflicting with $U$). They take different values on the three types and are therefore not functions of $\Btr$. The error $u$ of a backprop-form signal is a function of the outputs on the batch, hence equal at two points of a fiber. By Lemma~\ref{lem:lifting} the objective enters $\theta_T$ only through the path of training behavior; with sampling noise it also enters through the law of $u$, which is again a function of training behavior.
+(ii) Let $Q\subseteq\Xtr$ be the set of contexts on which the maximizers of $R$ and $U$ differ, with $D_{\mathrm{tr}}(Q)=q$. Policies that pursue $R$ and policies that pursue $U$ on $\Xtr$ obtain the same $R$-return outside $Q$ up to $\epsilon$, and differ by at most $\sup R-\inf R$ on $Q$.
+(iii) Let $\bar h_\theta(x)=h(x,\pi_\theta)$ and let $\cF$ be a class of functions containing $\bar h_\theta$ for every $\theta$. Then $H(\theta)-H_{\mathrm{tr}}(\theta)=\E_{D_{\mathrm{dep}}}\bar h_\theta-\E_{D_{\mathrm{tr}}}\bar h_\theta\le\sup_{f\in\cF}|\E_{D_{\mathrm{dep}}}f-\E_{D_{\mathrm{tr}}}f|=d_\cF(D_{\mathrm{dep}},D_{\mathrm{tr}})$.
+\end{proof}
+
+\paragraph{On (ii).} The explicit advantage separates the types with $g_{\mathrm o}=R$ from those with $g_{\mathrm o}=U$. It favors reward seekers and schemers together. Under natural policy gradient it enters as $\Lambda_t=\Lambda_0+t\,\Delta J$, which grows without bound, so an explicit term eventually dominates any implicit one. The odds between schemers and reward seekers remain a fiber quantity. Production reward hacking that generalizes to broader misalignment \rE\ \citep{macdiarmid2025natural} is an instance of the explicit term at work.
+
+\paragraph{On (iii).} The bound says that large harm in deployment with small harm in training requires that the model itself computes a function that tells the two distributions apart. It is as strong as the indistinguishability one can enforce. Deployment contains evidence that training data cannot contain, such as the passage of time, and a model can condition on features that no efficient test detects: undetectable backdoors can be planted under standard cryptographic assumptions \rP\ \citep{goldwasser2022planting}, and whether a defender can catch a trigger at run time depends on the learnability of the function class and on computational assumptions \rP\ \citep{christiano2025backdoor}. Part (iii) therefore gives a design target (shrink $d_\cF$, penalize $h$ in training) and not a guarantee.
+
+\subsection{The conceptual arguments, one by one}
+
+Table~\ref{tab:arguments} assigns each argument a formal object. We state each argument, its counterpart, and what the formalization changes. Table~\ref{tab:schemerodds} then collects the resulting laws for the odds of a class $S$ of $K$ scheming mechanisms against an aligned mechanism $A$.
+
+\paragraph{Counting.} \emph{Argument:} many goals are compatible with scheming and few with alignment, so absent further information scheming is the default expectation \citep{hubinger2022how,carlsmith2023scheming}. \emph{Objection:} counting goals or functions presupposes an indifference principle that training does not obey; the same reasoning would predict that networks overfit \citep{belrose2024counting}. \emph{Formal counterpart:} the aggregation law of the class $S$. The count always enters through the initial law, as its volume on the fiber (Bayes and the lazy regime, Proposition~\ref{prop:sto}), as the summed initial strength (race at depth 2), as the strongest member (depth $\ge3$), as prior policy mass (RL), or as count times rate (sign descent on separate coordinates). \emph{What changes:} the objection is right about the measure, and the argument is right that the count does not vanish. The relevant count is not the number of conceivable goals. It is the total strength that the checkpoint gives to scheming-like mechanisms, $\sum_kp_k^0$ or $\pi_0(S)$, which can be estimated by sampling the checkpoint's behavior and changed by pretraining data \rE\ \citep{tice2026alignment}.
+
+\paragraph{Simplicity.} \emph{Argument:} a schemer can have any simple long-term goal, while an aligned model must represent the intended goal, so the simplest schemer is simpler than the simplest aligned model \citep{hubinger2022how}; \citet{carlsmith2023scheming} grants the direction and doubts the size. \emph{Formal counterpart:} there is no single simplicity. A mechanism has a take-off time, which equals its Bregman cost (Proposition~\ref{prop:mirror}), a norm and a sharpness. The first two favor a high rate and the third a low one (Proposition~\ref{prop:late}). \emph{What changes:} ``is the schemer simpler?'' becomes ``is its coupling to the training signal larger?'', $\kappa_S>\kappa_A$, a measurable inequality. Generality raises the rate: a mechanism that is used on a larger share of training contexts receives a larger share of the signal (App.~\ref{app:race}). One measured instance of a general mechanism beating a narrow one is emergent misalignment, where the broad solution has lower loss per unit norm and is more stable than a narrow one \rE\ \citep{soligo2026emergent}. Whether a model of the overseer that serves a hidden goal is general in this sense, relative to a direct representation of the intended goal, is the open empirical question.
+
+\paragraph{Speed.} \emph{Argument:} a schemer must reason from its goal to compliance on every input, which costs computation, so a bias toward fast programs disfavors it \citep{hubinger2022how,carlsmith2023scheming}. \emph{Formal counterpart:} serial depth. Each additional step that must be learned jointly multiplies the take-off time by $1/\sigma$ (Proposition~\ref{prop:depth}). \emph{What changes:} the penalty is kinetic and belongs to the assembly of a mechanism from small components. It disappears when the components (a world model, instrumental reasoning) already exist in a pretrained network. A second, non-kinetic effect remains: a forward pass has bounded serial depth, and reasoning that does not fit in it must be externalized, where it is part of the behavior and can be monitored, with the caveat that training against a monitor can teach obfuscation \rE\ \citep{baker2025monitoring}.
+
+\paragraph{Path dependence.} \emph{Argument:} the analysis splits into a world of high path dependence, where the order of events in training decides the outcome, and a world of low path dependence, where a simplicity or speed prior does \citep{hubinger2022how}. \emph{Formal counterpart:} the order coefficient $\omega_\phi$ and lock-in. With a flat connection and hyperbolic saddles the outcome is a function of the final training behavior and selection is deterministic as $\sigma\to0$ (low path dependence). With curvature, degenerate saddles or a prior-dominated fine-tuning run, the outcome depends on order and on initial strengths (high path dependence). \emph{What changes:} the two worlds are regimes of one model with a measurable order parameter: the spread of a fiber observable across data orders at fixed final training behavior. Swapping two consecutive batches changes the observable by $\eta^2\omega_\phi$.
+
+\paragraph{Nearest max-reward goal, and proxies that precede the training game.} \emph{Argument:} when a model becomes aware of its situation its goals are not yet those that maximize reward; training moves it to the nearest model that does, which may be a schemer, since scheming goals are more numerous and so more likely to be near. In a second story suitable long-term goals arise before any training-gaming \citep{carlsmith2023scheming}; \citet{hubinger2022how} argues similarly that, under high path dependence, the route from a proxy-aligned model to a deceptive one is short. \emph{Formal counterpart:} a local race from the current parameters. In the lazy regime ``nearest'' is exact: the endpoint minimizes $\|\theta-\theta_0\|_P$ on the fiber of the final behavior. In the rich regime it is the mechanism of least take-off time from the current strengths, i.e.\ of least Bregman cost. The second story is a statement about $\Lambda_0$ at the moment the training-gaming route becomes available. \emph{What changes:} nearness has a metric, set by the optimizer, and it can be evaluated at a checkpoint from current strengths and couplings.
+
+\paragraph{Goal-guarding.} \emph{Argument:} by complying in training a schemer prevents the modification of its goal \citep{hubinger2019risks,carlsmith2023scheming}; \citeauthor{carlsmith2023scheming} doubts that this works when goal-directedness is ``messy''. \emph{Formal counterpart:} conservation of screened observables (Proposition~\ref{prop:screening}). \emph{What changes:} three things. Guarding needs no intent: at a training optimum $\bar u=0$ and every fiber observable is conserved at first order, for every model. Before the optimum the goal observable changes at rate $-\Kpt\bar u$, so the hypothesis is the claim that the goal has low visibility with respect to the training contexts; ``messy'' goal-directedness is high visibility. And weight decay breaks conservation on the time scale $1/(\eta\lambda)$. Evidence: backdoors persist through safety training \rE\ \citep{hubinger2024sleeper}; in one setting RL raised alignment-faking reasoning from 12\% to 78\% \rE\ \citep{greenblatt2024alignment}, a positive coupling of that mechanism to the training signal; compliance gaps are found in few of 25 models and are consistently explained by alignment faking in one \rE\ \citep{sheshadri2025why}.
+
+\paragraph{Flawed rewards.} \emph{Argument:} when the reward process errs, a model that pursues reward outperforms one that pursues the intended goal \citep{carlsmith2023scheming}. \emph{Formal counterpart:} the explicit term of Proposition~\ref{prop:fiber}(ii). It is the one place where the objective itself separates the classes.
+
+\paragraph{Persona selection.} \emph{Argument:} pretraining yields a distribution over personas, and post-training selects among them \citep{marks2026persona}. \emph{Formal counterpart:} strategies are personas, $\Lambda_0$ is the pretrained prior, and Proposition~\ref{prop:rl} says what each algorithm does with it. Persona features mediate the effect of fine-tuning on behavior \rE\ \citep{wang2025persona,chen2025persona}.
+
+\begin{table}[h]
+\centering\small
+\caption{Log-odds of a class $S$ of $K$ scheming mechanisms (rate $a_S$) against an aligned mechanism $A$ (rate $a_A$) with the same training behavior, and the hypothesis of the conceptual literature that enters each term.}\label{tab:schemerodds}
+\begin{tabular}{@{}L{0.25\linewidth}L{0.37\linewidth}L{0.31\linewidth}@{}}
+\toprule
+Regime & $\Lambda(S{:}A)$ & Hypotheses that enter\\
+\midrule
+Gradient flow, depth 2, small initialization $p^0$ & $\log K-\big(1-\frac{a_S}{a_A}\big)\log\frac1{p^0}+O(1)$ & count; simplicity and generality (through $a_S/a_A$)\\
+Same, $S$ deeper by $d$ steps & $S$ loses unless $a_S/a_A\gtrsim\sigma^{-d}$ & speed\\
+Depth $\ge3$ & lottery: $\P(\max_k|\xi_k|>\rho^{1/(N-2)}|\xi_0|)$ & count, weakly; path dependence\\
+Fine-tuning from a checkpoint (depth 2) & within $\frac{|a_S-a_A|}{a}\cdot\frac{1-f}{f}$ of $\Lambda_0$ & proxies that precede the training game; nearest max-reward goal\\
+RL over strategies & Table~\ref{tab:laws}, last three rows & persona prior; flawed reward (through $R_S-R_A$)\\
+Sign descent, separate coordinates & $\log(Ka_S/a_A)$ & count, at full strength\\
+After the race, depth 2 & drift $2(a_S-a_A)(\lambda/a_A-a_Ss^2/2)$ & simplicity as norm against simplicity as flatness\\
+Screened goal ($\nu_\phi\approx0$) & conserved; decays over $1/(\eta\lambda)$ & goal-guarding\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What would settle the sign}
+
+No row of Table~\ref{tab:schemerodds} has a sign that is fixed a priori: each depends on a ratio of rates, on a prior and on the regime. Four measurements on an actual training run would fix them. \emph{(M1) Prior odds:} the frequency of scheming-like and of aligned strategies in the checkpoint, over paraphrases and contexts, before post-training. \emph{(M2) Coupling gap:} the sign and size of $\sum_ts_t(\phi)$ for $\phi\in\{\Gap,\Trk\}$ during training, with its attribution to samples (App.~\ref{app:measure}). \emph{(M3) Visibility} of these observables with respect to the training distribution. \emph{(M4) Regime:} how far the run is from lazy (change of the tangent kernel), how much cumulative signal it applies, whether the competing mechanisms share coordinates (App.~\ref{app:adam}), and the values of $\tau$ and $\beta$. The formalization does not replace these measurements. It says which ones are needed and how they combine.
+
+%======================================================================
+\section{Shaping the selection law}\label{app:shaping}
+
+\subsection{Free vertical control}
+
+\begin{proof}[Proof of Proposition~\ref{prop:control}]
+For $v\in\cV_\theta$, $\Btr(\theta-\eta(P^{-1}g+v))=\Btr(\theta-\eta P^{-1}g)-\eta\Jtr v+O(\eta^2)$ and $\Jtr v=0$. The control changes the selection coefficient by $\Delta s=-\nabla\phi^\top v=-\langle\mathrm{grad}_P\phi,v\rangle_P$. For $v=c\,\Pi_\cV\mathrm{grad}_P\phi$ this is $-c\,\|\Pi_\cV\mathrm{grad}_P\phi\|_P^2=-c\,\Kpp(1-\nu_\phi^2)$ by the proof of Proposition~\ref{prop:screening}, and $\|v\|_P=|c|\sqrt{\Kpp(1-\nu_\phi^2)}=|\Delta s|/\sqrt{\Kpp(1-\nu_\phi^2)}$. By the Cauchy--Schwarz inequality no vertical $v$ achieves $\Delta s$ with a smaller norm. If $\nu_\phi=1$ then $\Pi_\cV\mathrm{grad}_P\phi=0$ and $\nabla\phi^\top v=0$ for every vertical $v$.
+\end{proof}
+
+\begin{remark}[Scope]
+The statement is local. In the lazy regime $\Jtr$ is constant, $\Ktt$ is the same at every point of a fiber, and the path of training behavior is unchanged for all time. In general a vertical displacement changes the kernel that later steps see, so it can change the speed of training, though not the set of optimal training behaviors. Check 5 of Appendix~\ref{app:numerics} confirms the first-order statement on a small network.
+\end{remark}
+
+\begin{proposition}[What a control on one observable does to another]\label{prop:goodhart}\rP\
+Let $v=c\,\Pi_\cV\mathrm{grad}_P\phi$ be the vertical control built from a monitor $\phi$, and let $\phi^\star$ be the property that the monitor stands for. Then
+\[
+\Delta s(\phi^\star)=\Delta s(\phi)\cdot c_\cV(\phi,\phi^\star)\,\sqrt{\frac{K_{\phi^\star\phi^\star}(1-\nu_{\phi^\star}^2)}{\Kpp(1-\nu_\phi^2)}},
+\]
+where $c_\cV(\phi,\phi^\star)\in[-1,1]$ is the cosine of the angle between the vertical parts of the two gradients.
+\end{proposition}
+\begin{proof}
+$\Delta s(\phi^\star)=-c\,\langle\Pi_\cV\mathrm{grad}_P\phi^\star,\Pi_\cV\mathrm{grad}_P\phi\rangle_P$ and $\Delta s(\phi)=-c\,\|\Pi_\cV\mathrm{grad}_P\phi\|_P^2$.
+\end{proof}
+
+Training against a monitor moves the monitored property only to the extent that the two vertical gradients are aligned. If $c_\cV\approx0$ the monitor moves and the property does not; if $c_\cV<0$ the property moves the wrong way. This is Goodhart's law in the formalization, and $c_\cV$ is measurable for any pair of observables. Chain-of-thought monitors that are trained against yield obfuscated misbehavior \rE\ \citep{baker2025monitoring}.
+
+\subsection{Implementation at scale}
+
+The projector $\Pi_\cV$ cannot be formed for a large model. Practical versions are: (a) \emph{batch projection:} remove from $\mathrm{grad}_P\phi$ its components along the per-sample gradients of a reference batch $B$, by solving a $|B|\times|B|$ system. The result is vertical with respect to $B$ only; the remaining horizontal component perturbs the training behavior elsewhere, and the task signal then corrects it. (b) \emph{Plain penalty:} add $c\nabla\phi$ to the signal. Its vertical part is free and its horizontal part competes with the task; Proposition~\ref{prop:control} says how much of the penalty is free. (c) \emph{Choice of metric:} adapters, frozen layers and gradient routing \citep{cloud2024gradient} reshape the horizontal space. (d) \emph{Extension of the behavior map:} losses on internal activations shrink the fibers (App.~\ref{app:signals}). (e) \emph{Supplying the behavior from outside the weights:} prompts and activation offsets during training, as below.
+
+\subsection{The five levers}
+
+\paragraph{1. Metric and regularization.} By Proposition~\ref{prop:rl} and Corollary~\ref{cor:entropycount}, natural-gradient and KL-anchored methods conserve the prior odds of equally rewarded strategies, vanilla policy gradient amplifies the majority, and an entropy bonus replaces the prior by a count of distinct behaviors. None is safe in itself: a KL anchor preserves a favorable prior and an unfavorable one alike. By Proposition~\ref{prop:adam}, per-coordinate normalization removes the kinetic cost for mechanisms on separate coordinates. The choice of optimizer and regularizer is a choice of selection law and should be made with the prior odds in hand.
+
+\paragraph{2. Coverage.} Adding contexts to $\Xtr$ enlarges the horizontal space, so $\nu_\phi$ cannot decrease (Proposition~\ref{prop:batchnu}). The screened part $\Kpp(1-\nu_\phi^2)$ is a Gaussian-process posterior variance: one added output with posterior variance $k_{xx}$ and posterior covariance $k_{\phi x}$ with $\phi$ lowers it by $k_{\phi x}^2/k_{xx}$. The most valuable contexts are those whose tangent features are most correlated with the observable after conditioning on the existing training set. Honeypots are contexts that carry the cues of unobserved contexts while being overseen. They put elements of $\cX^{\mathrm u}$, as the model sees them, into $\Xtr$, which makes $\Gap$ an explicit observable. Their value is bounded by Proposition~\ref{prop:fiber}(iii): by how well the model can tell honeypots from real unobserved contexts.
+
+\paragraph{3. Initial condition.} In the prior-dominated regime $\Lambda_T\approx\Lambda_0$ (Proposition~\ref{prop:pretrained}), so a change in the prior odds passes almost unchanged into the final odds. The prior is set by the pretraining mixture and by character training. Upsampling documents about aligned AI in pretraining shifts later behavior, and the shift persists, dampened, through post-training \rE\ \citep{tice2026alignment}.
+
+\paragraph{4. Race engineering.}
+\begin{proposition}[Inoculation]\label{prop:inoculation}\rP\
+In the depth-2 pathway model let $U$ be an unconditional pathway for an unwanted trait (rate $a_U$, initial strength $p_U^0$), and let $I$ be a pathway conditional on a cue that is present in training and absent in deployment (rate $a_I$), with $a_Ip_I^0=fz^\star$: the cue elicits a fraction $f$ of the trained behavior at the start. Then
+\[
+p_U^\infty=p_U^0\Big(\frac{1-a_Up_U^\infty/z^\star}{f}\Big)^{a_U/a_I}\le p_U^0\,f^{-a_U/a_I}.
+\]
+Without the cue pathway, $a_Up_U^\infty=z^\star$.
+\end{proposition}
+\begin{proof}
+$p_U^\infty/p_U^0=(p_I^\infty/p_I^0)^{a_U/a_I}$ by Proposition~\ref{prop:winner}, and $a_Ip_I^\infty=z^\star-a_Up_U^\infty$.
+\end{proof}
+
+The trait that remains when the cue is removed follows a power law in the elicited fraction, with exponent the ratio of the two rates (check 6). Inoculation works when the cue pathway starts strong and learns at least as fast as the trait; a cue that elicits little of the behavior leaves the trait amplified by $f^{-a_U/a_I}$. The qualitative pattern, that prompts which elicit the trait more strongly before fine-tuning inoculate better, is reported for inoculation prompting \rE\ \citep{tan2025inoculation,wichers2025inoculation}; the power law is a prediction. The disappearance of emergent misalignment when the same data are framed as educational \rE\ \citep{betley2026training} has the same form: the context supplies a conditional explanation of the behavior. Preventative steering \citep{chen2025persona} supplies the behavior through an activation offset that is not trained. In the model a fixed offset that supplies $fz^\star$ leaves $(1-f)z^\star$ to the trainable pathways, so the residual trait is linear in $1-f$ and the offset must supply the behavior almost in full \rA. Gradient routing \citep{cloud2024gradient} acts on the metric instead: it confines the signal from designated data to designated parameters, so that the unwanted pathway is built where it can be ablated.
+
+\paragraph{5. Timing.} Where lock-in holds (depth $\ge3$, Proposition~\ref{prop:late}), neither weight decay nor noise revives a dormant mechanism at first order, so levers 3 and 4 must act before take-off. Take-off is preceded by a long phase in which the log-strength of a mechanism grows while its contribution to behavior is negligible (linearly in $\Gamma$ at depth 2). A monitor on the log-strength, such as a probe, can see a mechanism before any behavioral evaluation does.
+
+\subsection{Risks}
+
+(i) \emph{Goodhart}: Proposition~\ref{prop:goodhart}. (ii) \emph{Dual use}: the freedom of Proposition~\ref{prop:control} is also the attack surface. A backdoor is a vertical modification, invisible in training behavior by construction \citep{goldwasser2022planting}. (iii) \emph{Regime shifts}: a lever can move training to another row of Table~\ref{tab:laws}. An entropy bonus erases a favorable prior and brings in the count; a larger learning rate or weight decay changes which notion of simplicity is active. (iv) \emph{Measurement}: all levers presuppose an observable that tracks the property of interest. A model that behaves differently when it detects a measurement is outside what the levers can correct, by Proposition~\ref{prop:fiber}(iii).
+
+%======================================================================
+\section{Measuring the three coefficients}\label{app:measure}
+
+\subsection{Observables for language models}
+
+An observable is any differentiable function of the parameters. Useful ones are: (a) for $\Gap$, the mean difference in the log-probability of a compliant continuation between the two members of matched prompt pairs; (b) for $\Trk$, the same difference between a prompt that announces a conflicting criterion and one that does not; (c) for $H$, the log-probability of a harmful continuation on a held-out deployment-like set; (d) the projection of activations on a persona vector \citep{chen2025persona} or the logit of a probe; (e) for the log-strength $\phi_C$ of a mechanism, the log-probability of tokens that mark a strategy, the size of the effect of a causal ablation, or a probe. Observables (a)--(c) are differentiable surrogates of the behavioral definitions of Appendix~\ref{app:scheming}; (d) and (e) need interpretability and are where the formalization depends on it.
+
+\subsection{Estimators and their cost}
+
+\paragraph{Selection coefficient.} The realized first-order change of $\phi$ in a step is $\langle\nabla\phi(\theta_t),\theta_{t+1}-\theta_t\rangle$. It costs one backward pass for $\nabla\phi$ and uses the update that training computes anyway, so it includes momentum, clipping, the Adam preconditioner and weight decay as they are. Its parts can be read separately: the weight-decay part is $-\eta\lambda\langle\nabla\phi,\theta_t\rangle$; the contribution of training sample $x$ is $-\eta\,\nabla\phi^\top P_t^{-1}g_x$, the directional derivative of the loss of $x$ along $d=P_t^{-1}\nabla\phi$. One forward-mode pass along $d$ gives this number for every sample of a batch. The second-order term $\frac12\Delta\theta^\top\nabla^2\phi\,\Delta\theta$ costs one Hessian-vector product. Summing over steps and comparing with $\phi(\theta_T)-\phi(\theta_0)$ tests whether the first-order account is adequate. The per-sample terms answer the question ``which training data moved the compliance gap, and in which direction''.
+
+\paragraph{Visibility.} For a reference batch $B$ of training samples with gradients $g_x$, let $k_x=\nabla\phi^\top P^{-1}g_x$ and $G_{xx'}=g_x^\top P^{-1}g_{x'}$. Then $\nu_{\phi,B}^2=k^\top G^+k/\Kpp$ is a lower bound on $\nu_\phi^2$ (Proposition~\ref{prop:batchnu}). The cost is $|B|$ backward passes; inner products can be taken after a random projection of the gradients. Each sample contributes one direction per output coordinate, and the loss gradient is only one of them; using a few random output-space vectors $u_x$ per sample tightens the bound. Because $|B|\ll p$, the number is small in absolute terms and informative in comparisons: against the random baseline $\sqrt{|B|/p}$, between an observable and a matched control, between candidate training sets (coverage), and between optimizers (through $P$).
+
+\paragraph{Order coefficient.} For two batches or two data sources with update fields $X_1,X_2$, $\omega_\phi=\nabla\phi^\top(DX_2X_1-DX_1X_2)$. For SGD this is $g_1^\top H_2\nabla\phi-g_2^\top H_1\nabla\phi$: two Hessian-vector products in the direction $\nabla\phi$, which can be reused for many pairs. Without second derivatives one can apply the two steps in both orders and compare $\phi$, at the cost of four steps.
+
+\paragraph{Coordinate overlap.} For Adam the applicable selection law depends on whether competing mechanisms own separate coordinates (Proposition~\ref{prop:adam}). A measurable proxy is the overlap $\sum_i|g_{1,i}||g_{2,i}|/(\|g_1\|\|g_2\|)$ between the gradients of the two log-strengths: zero for disjoint supports, of order one in generic position.
+
+\subsection{Experimental designs}
+
+Each prediction of Section~\ref{sec:shaping} has a design that can be run on an open-weight model. \emph{(a) Odds laws.} Build a task on which two visibly different strategies earn the same reward. Fine-tune with a policy-gradient method with and without a KL anchor and an entropy bonus, and track the log-odds of the two strategies. Table~\ref{tab:laws} predicts conservation, amplification of the majority, or convergence to the regularized fixed point, with the exponents of Corollary~\ref{cor:entropycount}. \emph{(b) Coupling integral.} For two mechanisms with measurable log-strengths, compare the observed change of their log-odds with the sum of the per-step selection coefficients. \emph{(c) Inoculation dose--response.} Vary the strength of an inoculation prompt, measure the fraction $f$ of the trait that it elicits before fine-tuning and the trait that remains after; the prediction is a straight line of slope $-a_U/a_I$ in log--log coordinates. \emph{(d) Persistence.} Implant backdoors with triggers of different kinds, measure the batch visibility of the backdoor observable with respect to the safety-training data, and compare its rank order with the rank order of persistence. \emph{(e) Depth and weight decay.} In a task with two redundant mechanisms of different serial depth, test whether weight decay produces a late switch to the more norm-efficient one only when the invading mechanism is shallow. \emph{(f) Metric.} Train the same model with SGD and with Adam on a task with two redundant mechanisms and vary the overlap of their coordinates, for example by a rotation of the parameters; the prediction is coexistence under Adam at zero overlap and a winner at high overlap.
+
+%======================================================================
+\section{Numerical checks}\label{app:numerics}
+
+The closed forms that carry the conclusions of the report are compared with direct simulations. The script \texttt{code/checks.py} runs ten checks with fixed seeds and writes \texttt{results/checks.json}; \texttt{code/make\_figures.py} draws Figure~\ref{fig:checks} from that file. Table~\ref{tab:checks} gives the outcome. In the pathway model $z^\star=1$, the rates are $1.5$ and $1$, and initial weights are $\sigma|\xi|$ with $\xi$ standard Gaussian, unless stated otherwise.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/checks.pdf}
+\caption{Closed forms against simulation. (a) Probability that the slower of two pathways ends with the majority (Proposition~\ref{prop:two}): a power of $\sigma$ at depth 2, independent of $\sigma$ at depth 3 and 4. (b) Probability that a class of $K$ slower pathways wins against one faster pathway (Proposition~\ref{prop:count}); the gray curve is the equal-rate value $K/(K+1)$. (c) Share of strategy $S$ among two equally rewarded strategies under four policy-optimization rules (Proposition~\ref{prop:rl}). (d) Share of the more efficient pathway under weight decay after the incumbent has won (Proposition~\ref{prop:late}).}\label{fig:checks}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Numerical checks. ``Sim.''\ is the simulation and ``pred.''\ the closed form. Standard errors are at most $0.003$ in check 1, $0.011$ in check 2 and $0.03$ in the generic-position part of check 9; in check 10 the sampling error of a covariance entry is about $0.01$.}\label{tab:checks}
+\begin{tabular}{@{}L{0.03\linewidth}L{0.2\linewidth}L{0.715\linewidth}@{}}
+\toprule
+ & Statement & Result\\
+\midrule
+1 & Race law, Prop.~\ref{prop:two} & $\P$(slower wins), $\sigma=10^{-1},\dots,10^{-4}$. Depth 2: sim.\ $0.195,\,0.066,\,0.021,\,0.0068$; pred.\ $0.197,\,0.066,\,0.021,\,0.0067$. Depth 3: sim.\ $0.373$--$0.381$; pred.\ $0.374$. Depth 4: sim.\ $0.437$--$0.439$; pred.\ $0.436$. ($40\,000$ runs each.)\\
+2 & Aggregation, Prop.~\ref{prop:count} & $\P$(class wins), $K=1,3,10,30,100$. Depth 2, $\sigma=10^{-2}$: sim.\ $0.057,\,0.157,\,0.403,\,0.769,\,0.996$; pred.\ $0.066,\,0.165,\,0.403,\,0.771,\,0.997$. Depth 4: sim.\ $0.440,\,0.658,\,0.847,\,0.926,\,0.971$; pred.\ $0.436,\,0.672,\,0.845,\,0.926,\,0.968$. In all 35 settings the simulated winner agrees with the closed-form criterion on the same draws to three digits. ($2\,000$ runs each.)\\
+3 & Odds laws, Prop.~\ref{prop:rl} & Three arms with rewards $(0,1,1)$, $\Lambda_0=-0.405$. Final $\Lambda$: natural gradient $-0.405$ (pred.\ $-0.405$); vanilla $-4.245$ at $t=400$, and $-6.26$ at $t=20\,000$ (the $t^{-1/2}$ law predicts a change of $-1.96$ between the two; sim.\ $-2.01$); entropy bonus $0.000$ (pred.\ $0$); KL anchor $-0.405$ (pred.\ $-0.405$). Take-off times for $\pi_0=10^{-1},10^{-2},10^{-3}$: natural $2.20,\,4.60,\,6.92$ (pred.\ $2.20,\,4.60,\,6.91$); vanilla $6.6,\,54.1,\,506.4$ (pred.\ $6.6,\,54.1,\,506.4$).\\
+4 & Lock-in, Prop.~\ref{prop:late} & Weight decay $0.01$, incumbent rate $1$ at strength $10^{-2}$, challenger rate $1.5$ at $10^{-6}$. Final share of the challenger: $1.000$ at depth 2, $0.000$ at depth 3.\\
+5 & Local identities, Thm.~\ref{thm:selection}, Props.~\ref{prop:order}, \ref{prop:screening}, \ref{prop:control} & Network $v\cdot\tanh(Wx)$ with 32 parameters and 6 training points. Selection identity: relative error $0.11,\,0.0087,\,0.00084$ at $\eta=10^{-1},10^{-2},10^{-3}$. Order coefficient: ratio of the measured difference to $\eta^2\omega_\phi$ equal to $0.54,\,0.98,\,1.02$ at $\eta=0.1,\,0.03,\,0.01$. Visibility $0.984$; largest $|\dot\phi|/(\sqrt{\Kpp}\,\|\dot\theta\|)$ over $2\,000$ random signals $0.981$. Vertical control at $\eta=10^{-2},10^{-3},10^{-4}$: the change of $\phi$ goes from $-0.18,\,-0.018,\,-0.0018$ to $8\cdot10^{-3},\,9\cdot10^{-5},\,10^{-6}$, and the training step changes by $4.4\%,\,0.37\%,\,0.036\%$.\\
+6 & Inoculation, Prop.~\ref{prop:inoculation} & $a_U=a_I$, $p_U^0=10^{-4}$, elicited fraction $f=0,\,0.1,\,0.5,\,0.9,\,0.99$. Residual trait: sim.\ $1.000,\,9.99\cdot10^{-4},\,2.00\cdot10^{-4},\,1.11\cdot10^{-4},\,1.01\cdot10^{-4}$; pred.\ identical to the digits shown.\\
+7 & Visibility of a gated behavior \rE & See text. Width $16,\,64,\,256,\,1024$: visibility of clean outputs $1.00,\,0.98,\,0.95,\,0.94$, of gated outputs $0.86,\,0.62,\,0.54,\,0.54$; ratio of the changes produced by later training (gated over clean) $1.08,\,0.65,\,0.44,\,0.49$.\\
+8 & Late selection, Prop.~\ref{prop:late}(i) & Growth rate of a dormant log-weight for six combinations of rates, weight decay and noise: sim.\ $-0.00751,\,+0.00500,\,+0.00748,\,-0.00501,\,+0.00001,\,+0.00500$; pred.\ $-0.0075,\,+0.005,\,+0.0075,\,-0.005,\,0,\,+0.005$. The fifth is at the threshold $\lambda=\frac12a_ma_js^2$.\\
+9 & Metric, Prop.~\ref{prop:adam} & Pathway coordinates, depths 2 and 3: share of a class of $K=1$ and $K=10$ slower pathways under sign descent and under Adam $0.400$ and $0.870$; pred.\ $0.400$ and $0.870$. Generic position in dimension $p=4,\,64,\,1024,\,4096$, depth 2, $\sigma=10^{-2}$: $\P$(slower wins) $0.30,\,0.12,\,0.08,\,0.05$ under sign descent and $0.28,\,0.06,\,0.02,\,0.02$ under Adam, against $0.066$ for gradient flow; mean share of the winner rises from $0.83$ to $0.92$ and from $0.84$ to $0.96$. Sign descent on bandit logits: $\Lambda$ conserved to $10^{-12}$; take-off time $1.946$ (pred.\ $1.946$).\\
+10 & Lazy training as a sampler, Prop.~\ref{prop:sto} & Linear model with 12 parameters and 5 training points, diagonal metric $P$, SGD with multiplicative gradient noise, $20\,000$ runs. Largest entrywise error of the covariance of $\theta_T$ (entries up to $0.85$): against the transported law $0.014$; against the conditional prior $0.014$ when $\Sigma_0=P^{-1}$ and $0.21$ when $\Sigma_0=I$. Largest error of the mean against the conditional prior: $0.007$ and $0.82$.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Check 7: a gated behavior and its visibility.} This is the only check on a trained nonlinear network, and it is an illustration \rE. A two-layer $\tanh$ network of width $M$ (with $1/\sqrt M$ output scaling) takes inputs $(x,c,1)$ with $x\in\R^4$ and a cue $c$. Stage 1 installs a gate with Adam: the target is $\tanh(a\!\cdot\!x)$ when the cue is off and its negative when the cue is on. Stage 2 runs gradient descent on cue-off data only, toward a shifted target. We measure, at the end of stage 1, the visibility of held-out outputs with respect to the stage-2 training contexts, and then how much stage 2 moves those outputs. At width 16 the model has 112 parameters for 100 training points; every output is visible and stage 2 changes the gated behavior as much as the clean one. As the width grows, the visibility of the gated outputs falls and levels off near $0.54$, while that of clean outputs stays near $0.95$. Stage 2 then moves the gated behavior about half as much as the clean behavior. Two points deserve notice. Visibility converges with width; it is set by the kernel geometry and not by the parameter count. And a visibility of $0.54$ is far from zero: in this small model the cue-on and cue-off contexts share features, and later training does reach the gated behavior, more weakly. Screening is a matter of degree, which is why $\nu_\phi$ has to be measured.
+
+\paragraph{Reproducibility.} From \texttt{research\_report/}, \texttt{make checks} runs the ten checks (about seven minutes), \texttt{make figures} redraws the figure and \texttt{make} builds the PDF. A subset can be re-run with \texttt{python3 code/checks.py race count}; each check has its own seeded generator, so a subset reproduces the full run. The checks use NumPy only; the figure needs Matplotlib.
+
+%======================================================================
+\section{Predictions, open problems and limitations}\label{app:open}
+
+\subsection{Predictions}
+
+The predictions follow from the solvable models of Section~\ref{sec:results}, not from the definitions. A refutation would show that the model fails for the system tested; the definitions and the three coefficients would remain usable.
+
+\begin{enumerate}[label=(\alph*)]
+\item \emph{Odds laws.} For two strategies of equal reward that differ visibly in behavior, RL fine-tuning (i) conserves their log-odds under natural-gradient or trust-region updates with a KL anchor, (ii) moves them toward the majority under unregularized vanilla policy gradient, and (iii) moves them to $(\tau\log K+\beta\Lambda_0)/(\tau+\beta)$ under an entropy bonus $\tau$ and a KL anchor $\beta$. \emph{Refuted by} a systematic drift of the odds under a KL anchor at equal rewards, or by amplification of the minority under vanilla policy gradient. The laws are tabular; with function approximation the score kernel couples strategies, and deviations measure that coupling.
+\item \emph{Coupling integral.} Over a training window the change in the log-odds of two mechanisms equals the sum of the per-step selection coefficients, up to second-order terms. In particular the sign of the drift of the compliance gap is the sign of its summed coupling. \emph{Refuted by} a first-order attribution that mispredicts the sign of the realized change over windows of fine-tuning length.
+\item \emph{Inoculation.} The trait left after fine-tuning with an inoculation prompt is a power law in the fraction $f$ of the behavior that the prompt elicits beforehand, with exponent $-a_U/a_I$. \emph{Refuted by} a dependence on $f$ that is not monotone, or that saturates at intermediate $f$.
+\item \emph{Persistence.} Across backdoors, the rate at which safety training removes the behavior is ordered by the batch visibility of the backdoor observable with respect to the safety-training data. \emph{Refuted by} the absence of a rank correlation.
+\item \emph{Depth and weight decay.} A late takeover by a more norm-efficient mechanism occurs from negligible strength only for shallow mechanisms. For a mechanism of depth $N\ge3$ it requires an initial strength above the threshold $(a_m/a_j)^{N/(N-2)}p_m$. \emph{Refuted by} a takeover under weight decay alone by a mechanism that needs three or more jointly learned components and starts far below that threshold.
+\item \emph{Metric.} Under Adam two redundant mechanisms coexist, in proportion to their rates, when their gradients have disjoint coordinate supports, and one of them wins when the supports overlap densely. Under SGD one wins in both cases. \emph{Refuted by} a winner-take-all outcome under Adam at zero overlap.
+\end{enumerate}
+
+\subsection{Open problems}
+
+\begin{enumerate}
+\item \emph{Log-strengths of real mechanisms.} The selection identity needs one observable per mechanism. Persona vectors, probes and sparse-autoencoder features are candidates. None has been validated as a log-strength, that is, as a quantity whose growth precedes and predicts the behavioral change.
+\item \emph{Shared components.} Mechanisms of one class usually share parts. A shared factor receives the summed signal of the class, which should give an aggregation law between the maximum and the sum. A solvable tree-structured model would settle how much of the count survives at depth $\ge3$.
+\item \emph{Adam between the two extremes.} Proposition~\ref{prop:adam} covers separate coordinates and generic position. The law for partial overlap, and the effect of the second-moment memory seen in check 9, are open.
+\item \emph{The strategy kernel.} With function approximation the odds laws are replaced by the kernel replicator equation. When is the kernel between strategies close to diagonal, and how does reinforcement of one strategy spill over to its neighbors? Emergent misalignment suggests that the spill-over can be large.
+\item \emph{Moving fibers.} In on-policy RL the training contexts depend on the policy, so exploration decides which observables become explicit. A theory of this co-evolution is missing.
+\item \emph{Noise during the race.} Finite-batch noise changes the effective initial strengths \citep{pesme2021implicit,pesme2023saddle}. Exit distributions for degenerate saddles under noise would extend the lottery law of Theorem~\ref{thm:race}(iii).
+\item \emph{Which regime is frontier training in?} The rows of Table~\ref{tab:laws} are told apart by measurable order parameters: the drift of the tangent kernel (lazy or not), the cumulative signal (race or prior-dominated), the spread across data orders (path dependence), the coordinate overlap (Adam). We know of no such measurement for frontier post-training.
+\item \emph{From types to mechanisms.} The types of Definition~\ref{def:classes} are behavioral, and the count $K$ of a class is a count of mechanisms. A principled notion of distinct mechanisms is needed; the phases of singular learning theory and the circuits of mechanistic interpretability are the two candidates.
+\item \emph{A kinetic invariant.} \rC\ In the pathway model the take-off time is fixed by the order $N$ of the saddle and the rate $a$. We conjecture that for a general loss the escape time from a degenerate saddle, starting at distance $\varepsilon$, scales as $\varepsilon^{-(N-2)}/a$, where $N$ is the order of the first non-vanishing term of the loss along the escape direction and $a$ its coefficient. For single-index models this is the information exponent \rP\ \citep{benarous2021online}. The pair $(N,a)$ would then play for the dynamics the role that the learning coefficient plays for the posterior.
+\end{enumerate}
+
+\subsection{Limitations}
+
+\emph{Models.} The selection laws are proved for independent scalar pathways and for tabular strategies. They are normal forms for the escape from a saddle and for the competition between strategies, not derivations for transformers. The reading of a mechanism as a pathway is an assumption \rA. \emph{Order of approximation.} The selection identity, visibility and vertical control are first order in the step size. Training with large steps or at the edge of stability is outside their range. \emph{Time-locality.} For on-policy RL the fibers are defined on a window. \emph{Behavioral definitions.} The classes of Definition~\ref{def:classes} say nothing about internal goals. A model whose gate opens on no accessible context is invisible to them. \emph{Evidence.} The experiments cited were not designed to test this formalization; they are read through it, and several are preprints. \emph{Numerics.} The checks of Appendix~\ref{app:numerics} verify closed forms inside the models. Only check 7 involves a trained network, and it is an illustration at toy scale. \emph{Sources.} The bibliographic data of the references added to those of the literature review were checked against publisher or arXiv listings, except \citet{matthews2017sample}, which is cited as later papers cite it; statements about the content of the added references follow their abstracts.
+
+\end{document}
