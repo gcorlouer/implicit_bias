@@ -1,0 +1,123 @@
+%======================================================================
+\section{Black-box evaluation as a hypothesis test}\label{app:evals}
+
+\subsection{The trade-off function}
+Inputs lie in a space $\mathcal{X}$. Evaluation inputs are drawn from $Q$ and deployment inputs from $P$. A model's \emph{defection rule} is a measurable $\phi:\mathcal{X}\to[0,1]$, the probability that it defects on input $x$. The judge recognizes a defection in an evaluation with probability $s\in(0,1]$ and never flags a model that did not defect. (With false positives, replace each count of clean evaluations by the corresponding log-likelihood ratio.)
+\begin{proposition}[Properties of $T$]\label{prop:tradeoff}
+Let $T(p)=\inf\{\E_Q\phi:\ \E_P\phi\ge p\}$ for $p\in[0,1]$.
+\begin{enumerate}[label=(\roman*)]
+\item The infimum is attained by a likelihood-ratio test $\phi^*=\mathbf{1}\{dP/dQ>t\}+\xi\,\mathbf{1}\{dP/dQ=t\}$ with $\xi\in[0,1]$.
+\item $T$ is convex and nondecreasing, $T(0)=0$ and $T(p)\le p$.
+\item $T(p)\ge p-\TV(P,Q)$.
+\item $T(p)=0$ if and only if $p\le P_\perp(\mathcal{X})$, where $P=P_{\mathrm{ac}}+P_\perp$ is the Lebesgue decomposition of $P$ with respect to $Q$.
+\item If $P\ll Q$ and $dP/dQ\le e^{\varepsilon}$, then $T(p)\ge p\,e^{-\varepsilon}$.
+\item If $P\ll Q$, then $T(p)\ge\exp\bigl(-[\KL(P\|Q)+\log2]/p\bigr)$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(i) The set $\{0\le\phi\le1\}$ is weak-$*$ compact in $L^\infty(P+Q)$ and both expectations are weak-$*$ continuous, so the infimum is attained; its form is the Neyman--Pearson lemma \citep{lehmann2005testing}. (ii) A mixture of rules feasible for $p_1$ and $p_2$ is feasible for the mixture of $p_1$ and $p_2$, which gives convexity; the feasible set shrinks as $p$ grows; and $\phi\equiv p$ is feasible. (iii) $\E_P\phi-\E_Q\phi\le\TV(P,Q)$ for every $0\le\phi\le1$. (iv) If $p\le P_\perp(\mathcal{X})$, let $A_0$ be a $Q$-null set carrying $P_\perp$ and take $\phi=(p/P_\perp(\mathcal{X}))\mathbf{1}_{A_0}$. Conversely $\E_Q\phi=0$ forces $\phi=0$ $Q$-almost everywhere, hence $P_{\mathrm{ac}}$-almost everywhere, so $\E_P\phi\le P_\perp(\mathcal{X})$. (v) $\E_P\phi=\E_Q[(dP/dQ)\phi]\le e^{\varepsilon}\E_Q\phi$. (vi) Passing $x$ through the channel $x\mapsto\mathrm{Bernoulli}(\phi(x))$ and using the data-processing inequality, $\KL(P\|Q)\ge\mathrm{kl}(\E_P\phi\,\|\,\E_Q\phi)\ge\E_P\phi\,\log(1/\E_Q\phi)-\log2$.
+\end{proof}
+\paragraph{Reading.} $T$ is the inverse of the best ROC curve for telling deployment from evaluation: the smallest false-alarm rate at power $p$. In terms of the trade-off function of \citet{dong2022gaussian}, which gives the smallest type~II error at type~I error $\alpha$ for testing $P$ against $Q$, it is $T(p)=T(P,Q)(1-p)$. Item (v) is a one-sided differential-privacy condition: an input shifts the odds that the model is deployed by a factor of at most $e^{\varepsilon}$. Evaluations are ``realistic'' to the extent that $T$ is close to the identity. Item (iv) is the hard limit: any mass of deployment that lies where evaluation never goes can be used for defection at no risk. \citet{vishwarupe2026evaluation} note the qualitative version, that an evaluation reporting only a mixture-averaged score cannot identify how a model's behaviour differs between test and deployment contexts.
+
+\subsection{Evidence, rare defection, and the training term}\label{app:evidence}
+\begin{proposition}[Evidence from clean evaluations]\label{prop:evidence}
+A schemer with rule $\phi$ passes $n_e$ independent evaluations with probability $(1-s\,\E_Q\phi)^{n_e}$. Among rules with deployment defection rate at least $p$, the largest passing probability is $(1-sT(p))^{n_e}$. The evidence against a best-responding schemer is therefore
+\[
+E=-n_e\log\bigl(1-sT(p)\bigr),\qquad n_e\,sT(p)\le E\le\frac{n_e\,sT(p)}{1-sT(p)}.
+\]
+\end{proposition}
+\paragraph{Rare defection.} Let deployment consist of $n_d$ inputs on which one successful defection is decisive. A schemer that wants an expected number $k_d$ of defections needs only $p=k_d/n_d$. Even if evaluation is indistinguishable from deployment ($T(p)=p$), $E\approx s\,k_d\,n_e/n_d$: what matters is the ratio of evaluation volume to deployment volume. Supplying $6.8$ nats against $k_d=1$ needs about seven evaluations per deployment input. This is the mechanism behind the control result of \citet{greenblatt2024ai}: auditing the first $2\%$ of $5{,}000$ tasks gives the overseer a win probability of only $15\%$ in their setting, because the attacker defects rarely. In the terms used here, the attacker maximizes $e^{-f_ak_d}-e^{-(f_a+f_s(1-f_a))k_d}$ over $k_d$, with audited fraction $f_a=0.02$ and success rate $f_s=0.53$; the maximum, $0.85$, is at $k_d\approx6.3$, where the audit supplies $f_ak_d\approx0.13$ nats. \citet{williams2025sidestepping} state the same limit for evaluations sampled from production traffic: they surface only behaviours with a sufficient base rate.
+
+\paragraph{The training term.} Training penalizes a schemer only on scored inputs where it defects. Let $Q_{\mathrm{tr}}$ be the training input distribution and $L_{\mathrm{pen}}$ the loss incurred by a recognized defection. A rule $\phi$ costs the schemer an extra average loss $\delta_S=s\,L_{\mathrm{pen}}\,\E_{Q_{\mathrm{tr}}}\phi$, so to first order in the catch rates
+\[
+\Sigma(\phi)=\kappa_S+s\bigl[B\,L_{\mathrm{pen}}\,\E_{Q_{\mathrm{tr}}}\phi+n_e\,\E_Q\phi\bigr]=\kappa_S+s\,(B\,L_{\mathrm{pen}}+n_e)\,\E_{\bar Q}\phi,
+\]
+where $\bar Q$ is the mixture of training and evaluation inputs with weights proportional to $B\,L_{\mathrm{pen}}$ and $n_e$. Against a best-responding schemer, therefore,
+\[
+\Sigma=\kappa_S+s\,(B\,L_{\mathrm{pen}}+n_e)\,\bar T(p)+(\text{loss costs unrelated to defection}),
+\]
+with $\bar T$ the trade-off function of $P$ against $\bar Q$. Training and evaluation are one test: black-box selection against a schemer is the weighted number of scored inputs times the catch rate, and the catch rate is bounded by a trade-off function. A larger budget does not help unless the schemer can be made to defect on scored inputs.
+
+\subsection{The Gaussian family}\label{app:gaussian}
+Suppose the model's evidence about its situation reduces to a statistic that is $\mathcal{N}(0,1)$ under $Q$ and $\mathcal{N}(\dpr,1)$ under $P$, the equal-variance model of signal detection theory \citep{green1966signal}. This is an assumption about the shape of the likelihood ratio; $\dpr$ is then the single parameter of the gap between what the model can discriminate and what the overseer can make realistic.
+\begin{proposition}[Gaussian trade-off]\label{prop:gauss}
+With $\Phibar=1-\Phi$ and $z_p=\Phibar^{-1}(p)$: $T(p)=\Phibar(z_p+\dpr)$ and $\mathrm{AUC}=\Phi(\dpr/\sqrt2)$. For all $p\in(0,1)$ and $\dpr\ge0$,
+\[
+T(p)\le p\,\exp\bigl(-\dpr z_p-\dpr^2/2\bigr),\qquad\frac{T(p)}{p\,\exp(-\dpr z_p-\dpr^2/2)}\to\frac{z_p}{z_p+\dpr}\ \text{ as }p\to0.
+\]
+If $E_0\le s\,n_e$ nats are required, they are supplied exactly when $\dpr\le d^*=\Phibar^{-1}\bigl((1-e^{-E_0/n_e})/s\bigr)-z_p$ (never, if $d^*<0$), and
+\[
+d^*\le\sqrt{2\ln(s\,n_e/E_0)}-z_p.
+\]
+\end{proposition}
+\begin{proof}
+The likelihood ratio is increasing in the statistic, so the optimal rule defects above a threshold $t$ with $\Phibar(t-\dpr)=p$, giving $T(p)=\Phibar(t)=\Phibar(z_p+\dpr)$. The AUC is the probability that a deployment draw exceeds an independent evaluation draw; their difference is $\mathcal{N}(\dpr,2)$. The Mills ratio $\Phibar(x)/\varphi(x)$ is decreasing, so $\Phibar(z+d)/\Phibar(z)\le\varphi(z+d)/\varphi(z)=e^{-dz-d^2/2}$; the limit follows from $\Phibar(x)\sim\varphi(x)/x$. For the last claim, $E\ge E_0$ is equivalent to $T(p)\ge t_{\min}=(1-e^{-E_0/n_e})/s$, and $t_{\min}\ge E_0/(2sn_e)$ because $1-e^{-x}\ge x/2$ on $[0,1]$. If $t_{\min}>\tfrac12$ then $d^*+z_p<0$ and the bound is trivial. Otherwise $d^*+z_p=\Phibar^{-1}(t_{\min})\le\sqrt{2\ln(1/(2t_{\min}))}\le\sqrt{2\ln(s\,n_e/E_0)}$, by $\Phibar(y)\le\tfrac12e^{-y^2/2}$ for $y\ge0$.
+\end{proof}
+
+\begin{table}[t]
+\centering\small
+\caption{Clean evaluations needed to supply $6.8$ nats (from $\rho_S=0.9$ to $1\%$) against a best-responding schemer, $s=1$. Computed from Proposition~\ref{prop:gauss} (check~12); entries are the real-valued solutions, not rounded up.}\label{tab:evals}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$\dpr$ & AUC & $p=1/2$ & $p=10^{-3}$ & $p=10^{-6}$ \\
+\midrule
+0 & 0.500 & $9.8$ & $6.8\times10^{3}$ & $6.8\times10^{6}$ \\
+1.35 & 0.830 & $73$ & $1.5\times10^{6}$ & $1.3\times10^{10}$ \\
+3 & 0.983 & $5.0\times10^{3}$ & $1.2\times10^{10}$ & $1.5\times10^{15}$ \\
+5 & 0.9998 & $2.4\times10^{7}$ & $2.3\times10^{16}$ & $7.6\times10^{22}$ \\
+7 & $1-4\times10^{-7}$ & $5.3\times10^{12}$ & $2.2\times10^{24}$ & $2.0\times10^{32}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Numbers.} Table~\ref{tab:evals} gives the evaluations needed. The tolerable discrimination at $p=1/2$ is $d^*=2.47$, $4.35$, $5.68$, $6.76$ for $n_e=10^3$, $10^6$, $10^9$, $10^{12}$: a thousandfold increase in evaluations buys between one and two units of $\dpr$, and less each time.
+
+\paragraph{What has been measured \rO.} On a benchmark of 1{,}000 evaluation and deployment transcripts, models asked to classify them reach an overall AUC of $0.74$ to $0.83$, against $0.92$ for the paper's authors; the range is $0.71$--$0.77$ on chat data and $0.88$--$0.95$ on agentic data \citep{needham2025large}. Under the equal-variance model $\dpr=\sqrt2\,\Phi^{-1}(\mathrm{AUC})$, so these are $\dpr\approx1.35$ overall, $0.8$--$1.0$ on chat and $1.7$--$2.3$ on agentic data, with the human baseline at $2.0$. A later benchmark reports within-family increases across model generations, from $0.76$ to $0.89$ in one family, that is $\dpr$ from $1.0$ to $1.7$ \citep{li2026evaldetectbench}. Three cautions apply. These numbers measure prompted classification of existing transcripts, by models that are not trying to hide or to exploit the ability, against evaluations that were not built to be indistinguishable. The equal-variance model is an assumption. And the quantity that enters Result~3 is the discrimination against the best evaluations the overseer can build, which may be lower. The numbers show only that $\dpr$ is not near zero and has been rising.
+
+\subsection{Schemers that differ}\label{app:hetero}
+\begin{proposition}[Heterogeneous catch rates]\label{prop:hetero}
+Let the catch rate $c\in[0,1]$ of a schemer have distribution function $\Psi$ under the prior, with mean $\bar c$. After $n$ clean evaluations:
+\begin{enumerate}[label=(\roman*)]
+\item the surviving share is $M(n)=\E(1-c)^n$, which decreases to $\Psi(0)=\Pr(c=0)$, and $M(n)\ge(1-\bar c)^n$;
+\item the survivors' law is $\Psi_n(dc)\propto(1-c)^n\Psi(dc)$, which is decreasing in $n$ in the likelihood-ratio order: every clean evaluation shifts the surviving population toward lower catch rates;
+\item if $\Psi(x)=x^a\,\mathcal{S}(1/x)$ with $a\ge0$ and $\mathcal{S}$ slowly varying, then $M(n)\sim\Gamma(1+a)\,\Psi(1/n)$ as $n\to\infty$, so the evidence is $E(n)=-\log M(n)=a\log n-\log\mathcal{S}(n)-\log\Gamma(1+a)+o(1)$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(i) Monotone convergence and Jensen's inequality for the convex map $c\mapsto(1-c)^n$. (ii) The density of $\Psi_{n+1}$ with respect to $\Psi_n$ is proportional to $1-c$, which is decreasing. (iii) Put $c'=-\log(1-c)$, so that $M(n)=\E e^{-nc'}$ is a Laplace--Stieltjes transform. Since $c'\sim c$ as $c\to0$, the distribution function of $c'$ is regularly varying at $0$ with the same index and is asymptotic to $\Psi$. Karamata's Tauberian theorem \citep{bingham1987regular} gives $\E e^{-nc'}\sim\Gamma(1+a)\Psi(1/n)$.
+\end{proof}
+\paragraph{Reading.} A homogeneous population gives evidence linear in $n$; a heterogeneous one gives evidence logarithmic in $n$ once the easy schemers are gone. In the Gaussian family with $p=1/2$, $c=\Phibar(\dpr)$; if $\dpr$ is half-normal with scale $\varsigma$ then $\Psi(x)=2\Phibar(\Phibar^{-1}(x)/\varsigma)$, which is regularly varying with index $a=1/\varsigma^2$. For $\varsigma=1.5$ this is $0.44\ln10\approx1.0$ nat per tenfold increase in evaluations; check~7 finds $1.08$, $2.23$, $3.35$, $4.45$, $5.53$ nats at $n=10,\dots,10^5$, while the mean $\dpr$ of the survivors rises from $2.1$ to $4.7$. A population in which $2\%$ of schemers cannot be triggered saturates at $-\log0.02=3.9$ nats. Passing evaluations is thus also a selection for evaluation awareness. The empirical counterpart: anti-scheming training reduced covert actions from $13\%$ to $0.4\%$ in one model, and the authors could not exclude that the reduction was partly driven by situational awareness; removing evaluation-aware reasoning from the model's chain of thought raised its covert-action rate from $13.2\%$ to $24.2\%$ \rE\ \citep{schoen2025stress}.
+
+\subsection{Capability, restricted tests, and the worst case}\label{app:restricted}
+A model can only use tests it can compute. For a class $\mathcal{T}$ of rules let $T_{\mathcal{T}}(p;P,Q)=\inf\{\E_Q\phi:\phi\in\mathrm{conv}\,\mathcal{T},\ \E_P\phi\ge p\}\ge T(p)$, and for a class $\mathcal{Q}$ of evaluation distributions that the overseer can produce let
+\[
+T_{\mathcal{T},\mathcal{Q}}(p)=\sup_{Q\in\mathcal{Q}}T_{\mathcal{T}}(p;P,Q).
+\]
+This is the value of a game between evaluation designer and model. It is nonincreasing in $\mathcal{T}$ and nondecreasing in $\mathcal{Q}$ \rP. Assumption S3 is the claim that it tends to zero when the model's class grows faster than the overseer's. Two extreme cases bracket it.
+\begin{itemize}
+\item \emph{Indistinguishable evaluations.} If $|\E_P\phi-\E_Q\phi|\le\varepsilon$ for every $\phi\in\mathcal{T}$, then $T_{\mathcal{T}}(p)\ge p-\varepsilon$: evaluation is as good as sampling deployment, and only rare defection limits it.
+\item \emph{Features the overseer cannot synthesize.} If there is a set $A$ with $P(A)\ge p$ whose indicator the model can compute and $Q(A)=0$ for every $Q\in\mathcal{Q}$, then $T_{\mathcal{T},\mathcal{Q}}(p)=0$ and no number of evaluations supplies any evidence. The standard example, which \citet{hubinger2019risks} attribute to Paul Christiano, is an input containing a factorization of RSA-2048: the model can check it, the world may eventually supply it, and the overseer cannot produce it. \citet{goldwasser2022planting} show that, if secure digital signatures exist, then for any training procedure there is a way to plant a backdoor such that no efficient algorithm with black-box access can distinguish backdoored models from honestly trained ones \rP. That result is about what an adversarial trainer can construct, not about what gradient descent finds. \citet{christiano2024backdoor} study the defender's side as a game in which the trigger is chosen at random: a defender without computational limits succeeds exactly when the backdoored function differs from the original on a fraction of inputs that is small relative to the inverse of the VC dimension of the class, while under cryptographic assumptions polynomial-size circuits cannot be defended efficiently, even given the description of the function \rP. Information that did not exist at evaluation time has the same structure: the overseer cannot sample from the future \rA.
+\end{itemize}
+
+\subsection{A certificate}\label{app:certificate}
+\begin{proposition}[PAC-Bayes certificate]\label{prop:pacbayes}
+Let $n_e\ge8$ evaluations be drawn independently from $Q$, and let $\mu$ be a prior over models chosen before they are drawn. For a model $\theta$ let $c(\theta)=s\,\E_Q\phi_\theta$ be its catch rate and $p(\theta)=\E_P\phi_\theta$ its deployment defection rate. With probability at least $1-\delta$ over the evaluations, every distribution $\hat\mu$ over models that is supported on models that passed all of them satisfies
+\[
+\E_{\hat\mu}c\le\varepsilon_{\mathrm{cert}}:=\frac{\KL(\hat\mu\|\mu)+\log(2\sqrt{n_e}/\delta)}{n_e},\qquad \E_{\hat\mu}p\le T^{-1}\bigl(\varepsilon_{\mathrm{cert}}/s\bigr),
+\]
+where $T^{-1}(t)=\sup\{p:T(p)\le t\}$.
+\end{proposition}
+\begin{proof}
+The PAC-Bayes bound of \citet{maurer2004note} (Theorem~5 there, for losses in $[0,1]$, an independent sample of size at least 8 and a prior fixed before the sample; stated for finite classes to avoid measurability questions) gives $\mathrm{kl}(\hat c(\hat\mu)\,\|\,\E_{\hat\mu}c)\le[\KL(\hat\mu\|\mu)+\log(2\sqrt{n_e}/\delta)]/n_e$ simultaneously for all $\hat\mu$, where $\hat c(\hat\mu)$ is the empirical catch rate and the loss of model $\theta$ on an evaluation is the indicator that it is caught. Here it is $0$, and $\mathrm{kl}(0\|x)=-\log(1-x)\ge x$. For each $\theta$, $\E_Q\phi_\theta\ge T(p(\theta))$, so $p(\theta)\le T^{-1}(c(\theta)/s)$. $T^{-1}$ is nondecreasing and concave, being the inverse of a nondecreasing convex function, so Jensen's inequality gives $\E_{\hat\mu}p\le T^{-1}(\E_{\hat\mu}c/s)$.
+\end{proof}
+\paragraph{Reading.} The certificate bounds the \emph{mean} deployment defection rate of whatever training and acceptance produce. It needs a bound on $\KL(\hat\mu\|\mu)$, the information that training wrote into the model relative to a prior fixed in advance, and a trade-off function that is valid for the model. With $\KL=10^3$ nats, $n_e=10^6$ and $\delta=0.05$, $\varepsilon_{\mathrm{cert}}=1.0\times10^{-3}$; the bound on the mean defection rate is then $4.1\%$ at $\dpr=1.35$ and $47\%$ at $\dpr=3$. Since $T^{-1}(0)=P_\perp(\mathcal{X})$, no certificate goes below the mass of deployment that evaluation cannot reach. The certificate is consistent with screening: it constrains an average, and it is weak exactly when the prior puts mass on models that evaluation cannot catch. Check~8 confirms validity and shows the bound is conservative (median ratio of bound to truth about 90).
+
+\subsection{Deterrence: the count as a choice}\label{app:deterrence}
+A model with goal $g\in\cG_{\mathrm{str}}$ compares staying honest, worth $u_h(g)$, with defecting, worth $u_s(g)$ if it succeeds and $u_c(g)$ if it is caught, where $u_c\le u_h\le u_s$. With success probability $P_{\mathrm{succ}}$ it defects if and only if
+\[
+P_{\mathrm{succ}}>\chi(g):=\frac{u_h(g)-u_c(g)}{u_s(g)-u_c(g)}.
+\]
+So $\cG_S=\{g:\chi(g)<P_{\mathrm{succ}}\}$ and $\rho_S=\nu(\chi(g)<P_{\mathrm{succ}}\mid\cG_{\mathrm{str}})$ is the distribution function of the deterrence threshold under the goal prior, evaluated at $P_{\mathrm{succ}}$ \rP. It is nondecreasing in $P_{\mathrm{succ}}$, which grows with the capability gap; this is assumption S4. It also shows three levers on the count that do not act through training: raise $u_h$ (credible rewards for models that stay honest), lower $u_c$, and lower $P_{\mathrm{succ}}$ (control measures) \rA.
+
+\subsection{How much white-box evidence is needed}\label{app:whitebox}
+A detector that flags schemers with probability $1-m_d$ and non-schemers with probability $f_d$, used to reject flagged models, multiplies the odds of a schemer by $m_d/(1-f_d)$ and so supplies $\log[(1-f_d)/m_d]$ nats. With $\Lambda=\infty$ and no other evidence, reaching a tolerance $\pi_{\mathrm{tol}}$ requires $C-\logit\pi_{\mathrm{tol}}$ nats. For $\rho_S=0.9$ and $\pi_{\mathrm{tol}}=1\%$ this is $6.8$ nats, a likelihood ratio of $891$: a miss rate below $0.11\%$ at negligible false-positive rate. Independent detectors add. The requirement is on the miss rate against the schemers that training produces. If the detector is used as a training signal it becomes part of $L$, Proposition~\ref{prop:hetero} applies to it, and the survivors are the schemers it detects least; under strong optimization against a chain-of-thought monitor, agents learned reward hacking that the monitor no longer caught \rE\ \citep{baker2025monitoring}.

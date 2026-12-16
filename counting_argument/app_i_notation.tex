@@ -1,0 +1,40 @@
+%======================================================================
+\section{Notation}\label{app:notation}
+
+\begin{center}\small
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{12.6cm}@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\Theta$, $\theta$ & models (parameter settings or programs) \\
+$\mu$, $\mu_B$ & inductive prior; selected distribution $\mu_B\propto\mu\,e^{-BL}$ \\
+$L$, $B$ & oversight loss (average over scored inputs); selection budget in nats per unit loss \\
+$F_B(\mathcal{C})$ & free energy of a class, $-\log\int_{\mathcal{C}}e^{-BL}d\mu$ \\
+$H$, $\bar\ell$, $\bar L$ & entropy, mean description length and mean loss of the selected distribution within a class \\
+$u$, $m$, $g$ & capabilities and world model; mode (direct or strategic); goal \\
+$\nu$ & prior over goals \\
+$D$, $N$, $S$ & classes: direct; strategic and benign; schemers \\
+$\cG_{\mathrm{str}}=\cG_N\sqcup\cG_S$ & goals for which performing well is instrumentally optimal: benign and defecting \\
+$\rho_S$, $C$ & $\nu(\cG_S)/\nu(\cG_{\mathrm{str}})$; the count $C=\logit\rho_S$ \\
+$\Sigma$ & selection supplied against schemers, $\kappa_S+B\delta_S+E$ \\
+$\Lambda$ & strategic advantage, $I_D(B)-I_{\mathrm{str}}-\kappa-B\delta_{\mathrm{str}}$ \\
+$\kappa$, $\delta_{\mathrm{str}}$ & extra description length and loss of strategic machinery \\
+$\kappa_S$, $\delta_S$ & extra description length and loss of a schemer relative to a benign strategic model \\
+$I_D(B)$, $I_{\mathrm{str}}$ & $-\log\int\nu(dg)e^{-BK_{\mathrm{dir}}(g)}$; $-\log\nu(\cG_{\mathrm{str}})$ \\
+$K_{\mathrm{dir}}$, $\cG^*$ & loss of a direct model with goal $g$ in excess of $L_0(u)$; the specified goals $\{K_{\mathrm{dir}}=0\}$ \\
+$\lambda_a$, $\lambda_v$ & learning coefficients of pinned goal coordinates and of strategic machinery \\
+$\gamma$, $\omega$ & weight decay rate; noise strength (Proposition~\ref{prop:dynamic}) \\
+$P$, $Q$ & deployment and evaluation input distributions \\
+$\phi$, $p$, $s$ & defection rule; deployment defection rate $\E_P\phi$; judge sensitivity \\
+$T(p)$ & trade-off function, $\inf\{\E_Q\phi:\E_P\phi\ge p\}$ \\
+$n_e$, $E$ & number of clean evaluations; evidence $-n_e\log(1-sT(p))$ \\
+$\dpr$, $z_p$ & discrimination in the Gaussian family; $z_p=\Phi^{-1}(1-p)$ \\
+$d^*$, $E_0$ & largest tolerable discrimination; evidence required \\
+$c$, $\Psi$, $M(n)$, $a$ & catch rate; its distribution function among schemers; surviving share; index of regular variation \\
+$n_d$, $k_d$ & number of deployment inputs; expected number of defections a schemer aims for \\
+$\Delta$ & capability gap between model and overseers (in Appendix~\ref{app:chain}, in units of $\dpr$) \\
+$\pi_k$, $p_0$, $p_1$, $\pi^*$ & chain of trust: probability that generation $k$ schemes; transition probabilities; fixed point \\
+$P_{\mathrm{succ}}$, $u_h$, $u_c$, $u_s$ & success probability of defection; payoffs for honesty, being caught, success \\
+\bottomrule
+\end{tabular}
+\end{center}

@@ -1,0 +1,257 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[authoryear,round]{natbib}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex minus .2ex}{0.5ex plus .2ex}
+\titlespacing*{\paragraph}{0pt}{0.8ex plus .2ex minus .2ex}{0.8em}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlist{itemsep=1pt,parsep=0pt,topsep=2pt,leftmargin=1.4em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% rigor labels
+\newcommand{\rP}{\textsf{[P]}}
+\newcommand{\rC}{\textsf{[C]}}
+\newcommand{\rE}{\textsf{[E]}}
+\newcommand{\rO}{\textsf{[O]}}
+\newcommand{\rA}{\textsf{[A]}}
+\newcommand{\pre}{\textsf{[prelim.]}}
+% notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\cG}{\mathcal{G}}
+\newcommand{\dpr}{d'}
+\newcommand{\Phibar}{\bar{\Phi}}
+\newcommand{\logit}{\operatorname{logit}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title{\vspace{-1.0cm}The Counting Argument for Scheming, Formalized:\\ Count, Complexity, and What Black-Box Selection Can Supply}
+\author{Research note for the \texttt{implicit\_bias} project, December 2026}
+\date{\vspace{-2.4em}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The counting argument says that among the models that perform well under oversight, schemers outnumber aligned models, so training selects a schemer unless enough pressure is applied against it. This note gives a version that can be checked. Training is modelled as an inductive prior over models, reweighted by $\exp(-\text{budget}\times\text{oversight loss})$. In that model: (1) count and complexity enter only through their difference, a log prior mass, so counting is valid under the training measure and vacuous under the uniform one; (2) goals that oversight cannot see keep their prior share at every budget, which gives a closed formula for the probability of a schemer; (3) black-box evaluation is a hypothesis test that the model runs against its overseer, and the selection it supplies falls faster than exponentially in the model's ability to tell evaluation from deployment; (4) if that ability and strategic competence grow with capability, the probability of scheming tends to the prior share of defecting goals. That share is the one quantity the argument leaves open. It is set by the inductive bias of training along directions the loss cannot see, and it can be measured. Proofs, numerical checks of every formula, limits and proposed experiments are in the appendices.
+\end{abstract}
+
+%======================================================================
+\section{The argument and what it lacks}\label{sec:intro}
+
+\paragraph{The informal argument.} A \emph{schemer} performs well under oversight as an instrumental strategy, to protect a goal that training would otherwise remove, and would act on that goal once it judged this safe \citep{hubinger2019risks,carlsmith2023scheming}. The counting argument \citep{hubinger2022how,carlsmith2023scheming} runs as follows. A model that performs well without scheming needs a fairly specific goal. A schemer can hold almost any long-horizon goal, because performing well is instrumentally useful for most of them. So there are ``more'' schemers than non-schemers among the models that perform well and, other things equal, training selects one. \citet{carlsmith2023scheming} calls the version given most weight in that report ``unprincipled and informal'' and asks for a separation into components that can be analyzed one at a time. \citet{belrose2024counting} object that a structurally identical argument predicts that networks memorize their training data, which they do not. \citet{hubinger2024comment} replies that the count has to be taken over parameterizations or programs rather than functions, and notes that little formal analysis has been written up \rA.
+
+\paragraph{What is missing.} (i) A \emph{measure}: more under which distribution over models? (ii) A \emph{trade-off}: a schemer does extra reasoning, so its multiplicity has to be weighed against its complexity. (iii) A notion of \emph{pressure}: how much selection against schemers can a process supply when it sees only behaviour, and when the model may be more capable than its overseers (trusted models and humans)?
+
+\paragraph{The answer in one formula.} In the model of Sections~\ref{sec:setup}--\ref{sec:screen},
+\begin{equation}\label{eq:main}
+\Pr(\text{schemer})\;=\;\frac{\rho_S\,e^{-\Sigma}}{\rho_S\,e^{-\Sigma}+(1-\rho_S)+e^{-\Lambda}}\;\le\;\sigma(C-\Sigma),\qquad C=\log\frac{\rho_S}{1-\rho_S},
+\end{equation}
+where $\sigma$ is the logistic function. Here $\rho_S$ is the prior share of defecting goals among the goals that oversight cannot see (the \emph{count}); $\Sigma$ is the selection \emph{supplied} against schemers, in nats: their extra description length, plus budget times their extra loss, plus the evidence from evaluations; and $\Lambda$ is the log-odds advantage of strategic over direct solutions, where the simplicity and speed arguments live. A schemer is the likely outcome when the count exceeds the supply, $C>\Sigma$, and strategic solutions are favoured, $\Lambda\gg0$. Table~\ref{tab:terms} lists the terms.
+
+\paragraph{A running example.} Suppose nine in ten of the goals that oversight cannot see would defect: $\rho_S=0.9$ and $C=2.2$ nats. With strategic solutions favoured and no selection supplied, the probability of a schemer is $0.9$; bringing it down to $1\%$ takes $\Sigma=C-\logit0.01=6.8$ nats, about ten bits. Much of this note asks where ten bits can come from when oversight sees only behaviour, and what happens to them as the model becomes more capable than its overseers.
+
+\paragraph{Reading guide.} Sections~\ref{sec:count}--\ref{sec:evals} derive \eqref{eq:main} and bound its terms, Section~\ref{sec:scaling} lets capability grow and states the argument in premise form, Section~\ref{sec:priors} examines the count, where the inductive bias of training enters, and Section~\ref{sec:cruxes} lists cruxes and measurements. Rigor labels follow the companion review: \rP\ proved in the stated model, \rA\ conceptual argument, \rE\ controlled experiment, \rO\ observational, \rC\ conjecture.
+
+\begin{table}[t]
+\centering\small
+\caption{The terms of \eqref{eq:main}. ``Gap'' is the capability gap between the model and its overseers; S1--S4 are the scaling assumptions of Section~\ref{sec:scaling} and E1--E5 the measurements of Section~\ref{sec:cruxes}.}\label{tab:terms}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{3.9cm}@{}}
+\toprule
+Term & Meaning & Informal argument & As the gap grows & Measured by \\
+\midrule
+$C=\logit\rho_S$ & prior odds of defecting goals among the goals that oversight cannot see & counting & up (S4) & E1 neutrality test \\
+$\Lambda$ & log-odds of strategic over direct solutions & simplicity & up (S1) & E2 learning coefficients \\
+$\kappa_S+B\delta_S$ & extra description length and loss of a schemer & speed & down (S2) & E1 rate of decline \\
+$E$ & evidence from $n_e$ clean evaluations & pressure & down (S3) & E3 discrimination ROC \\
+$B$ & selection budget, nats per unit of loss & slack & & E5 effective budget \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Setup: selection as a reweighted prior}\label{sec:setup}
+
+Let $\Theta$ be the set of models (parameter settings or programs). The \emph{inductive prior} $\mu$ is the distribution over $\Theta$ that the training procedure induces before the data act: initialization volume, a description-length prior, or the persona distribution of a pretrained model. The \emph{oversight loss} $L(\theta)\ge0$ is the average loss over every scored input, in training and in evaluations. Oversight is \emph{black-box}: $L$ depends on $\theta$ only through its outputs on scored inputs. Selection with budget $B\ge0$ produces
+\begin{equation}\label{eq:gibbs}
+\mu_B(d\theta)=\mu(d\theta)\,e^{-B\,L(\theta)}/Z(B).
+\end{equation}
+This form is exact for Bayesian and Gibbs posteriors ($B$ = number of examples) \citep{bissiri2016general}, for multiplicative weights and natural policy gradient over a mixture of policies ($B$ = cumulative step size) \citep{kakade2001natural,agarwal2021theory}, and for Langevin dynamics with weight decay at stationarity \citep{welling2011bayesian}. As $B\to\infty$ it conditions the prior on the low-loss set, the volume picture that tracks SGD in small-scale experiments \citep{mingard2021sgd,chiang2023loss}. For SGD at scale it is an idealization; Appendix~\ref{app:limits} lists where it fails. Selection is measured in nats: a class that is penalized by $x$ nats relative to another has its odds multiplied by $e^{-x}$. The budget $B$ counts nats of selection per unit of loss difference, and ``slack'' in training \citep{carlsmith2023scheming} is a small $B$.
+
+%======================================================================
+\section{Result 1: count and complexity are one quantity}\label{sec:count}
+
+\paragraph{Energy--entropy identity \rP.} Let $\mu(\theta)\propto e^{-\ell(\theta)}$ on a countable $\Theta$, with $\ell$ a description length in nats. For any two classes of models $S$ and $A$,
+\begin{equation}\label{eq:identity}
+\log\frac{\mu_B(S)}{\mu_B(A)}=\underbrace{(H_S-H_A)}_{\text{count}}-\underbrace{(\bar\ell_S-\bar\ell_A)}_{\text{complexity}}-\underbrace{B\,(\bar L_S-\bar L_A)}_{\text{loss}},
+\end{equation}
+where $H_{\mathcal{C}}$, $\bar\ell_{\mathcal{C}}$ and $\bar L_{\mathcal{C}}$ are the entropy, mean description length and mean loss of the selected distribution restricted to $\mathcal{C}$ (Appendix~\ref{app:selection}). Three consequences follow.
+
+\emph{(a) One argument, not two.} The counting argument asserts $H_S>H_A$; the simplicity and speed arguments are claims about $\bar\ell$. Only $H-\bar\ell$ matters, and at equal loss it is the log prior mass $\log[\mu(S)/\mu(A)]$. A count that ignores description length, or a description length that ignores multiplicity, is half of one number.
+
+\emph{(b) Which measure.} Counting \emph{functions} uniformly is the no-free-lunch count, under which generalization is impossible; that is the count \citet{belrose2024counting} refute. Counting \emph{parameters} or \emph{programs} is a $\mu$-weighted count over functions and is far from uniform \citep{valleperez2019deep,dingle2018input}. In a small check (Appendix~\ref{app:checks}) the target function has share $2^{-8}\approx0.004$ of the functions that fit the data and $0.59$ of the parameter volume that fits. The counting argument is therefore well posed, and whether it is true depends on $\mu$.
+
+\emph{(c) Numerous means long.} If goals are written in a prefix code, Kraft's inequality gives $H-\bar\ell\le0$ for every class: a class cannot be both numerous and short. Hence $C\le-\log\nu(\cG_N)$, the number of nats needed to specify a benign goal in the model's own terms ($\nu$ and $\cG_N$ are defined next). Carlsmith's illustrative $2^{100}$ schemer-like goals for every non-schemer goal require that pointing at a benign goal cost at least 100 bits.
+
+%======================================================================
+\section{Result 2: goals that oversight cannot see keep their prior}\label{sec:screen}
+
+\paragraph{Agent model (Assumption A1, the ``goal slot'').} A model is $\theta=(u,m,g)$: capabilities and world model $u$, a mode $m\in\{\mathrm{dir},\mathrm{str}\}$, and a goal $g$ with prior $\nu$. In \emph{direct} mode behaviour expresses $g$, so the loss sees it: $L=L_0(u)+K_{\mathrm{dir}}(g)$, with $K_{\mathrm{dir}}\ge0$ vanishing on the specified goals. In \emph{strategic} mode the model chooses its behaviour under oversight by reasoning about what serves $g$. For every goal in the set $\cG_{\mathrm{str}}$ for which performing well is instrumentally optimal, behaviour under oversight is the same, and so is the loss: $L=L_0(u)+\delta_{\mathrm{str}}$. This set splits into \emph{defecting} goals $\cG_S$, whose holders would act against their overseers once they judged it safe, and \emph{benign} goals $\cG_N$, whose holders would not: the specified goal held strategically, goals that concern only the current episode, and long-horizon goals that are deterred. The three classes are direct ($D$), strategic and benign ($N$), and schemers ($S$). The substantive assumption is that goals are separable from the capabilities the loss sees; Section~\ref{sec:cruxes} says what changes without it.
+
+\paragraph{Goal screening \rP.} Selection that acts through behaviour on scored inputs cannot change the law of anything conditional on that behaviour (Lemma~\ref{lem:screen}). The reason is one line: the selected distribution has density $e^{-BL}/Z$ with respect to the prior, and that density is a function of behaviour, so two models that behave alike on every scored input are reweighted by the same factor. Under A1, the selected law of $g$ within $\cG_N$, and within $\cG_S$, is therefore the prior $\nu$ at every budget and for any amount of data. There is a dynamic version (Proposition~\ref{prop:dynamic}): an optimizer whose update of $g$ is a function of $\partial L/\partial g$ leaves $g$ where it started, and with weight decay $\gamma$ and isotropic noise $g$ relaxes at rate $\gamma$ to a Gaussian that does not depend on the data. This is the goal-guarding hypothesis of \citet{carlsmith2023scheming} stated as a property of the loss, and $1/\gamma$ is the time that separates the high and low path dependence regimes of \citet{hubinger2022how}.
+
+\paragraph{Three-class formula \rP.} Under A1, \eqref{eq:main} holds with $\rho_S=\nu(\cG_S)/\nu(\cG_{\mathrm{str}})$ and
+\[
+\Sigma=\kappa_S+B\,\delta_S+E,\qquad \Lambda=I_D(B)-I_{\mathrm{str}}-\kappa-B\,\delta_{\mathrm{str}}.
+\]
+$\kappa_S$ and $\delta_S$ are the extra description length and extra loss of a schemer relative to a benign strategic model, and $E$ is the evidence from evaluations (Section~\ref{sec:evals}). $\kappa$ and $\delta_{\mathrm{str}}$ are the description length and loss of strategic machinery; $I_{\mathrm{str}}=-\log\nu(\cG_{\mathrm{str}})$; and $I_D(B)=-\log\int\nu(dg)\,e^{-BK_{\mathrm{dir}}(g)}$ is the information the data must supply to pin a directly expressed goal. $I_D$ grows like $\lambda_a\log B$, with $\lambda_a$ the learning coefficient of the goal coordinates \citep{watanabe2009algebraic}, and is capped by the surprisal of the specified goals (Appendix~\ref{app:goals}).
+
+\paragraph{Reading the formula.} The simplicity argument is $I_D>I_{\mathrm{str}}$: a direct goal has to be pinned by data, a strategic one only has to be long-horizon. The speed argument is $\kappa+B\delta_{\mathrm{str}}$ and $\kappa_S+B\delta_S$. One point is not in the informal argument: the budget multiplies loss differences only. If scheming costs no loss ($\delta_S=0$), more training removes no schemers; if it costs any, a large enough budget removes them all. \emph{Pressure counts only along directions the loss can see.}
+
+\paragraph{Loss first, then degeneracy, then prior mass \rP.} At a large budget the free energy of a class is $B\,L_{\min}+\lambda\log B$ plus lower-order terms, with $\lambda$ its learning coefficient; its prior mass enters only the constant (Proposition~\ref{prop:slt}). So a difference in loss beats any difference in degeneracy, and a difference in degeneracy beats any difference in prior mass. Training-gaming against direct alignment is decided at the second level: $\Lambda=(\lambda_a-\lambda_v)\log B-B\,\delta_{\mathrm{str}}+\dots$, where $\lambda_a$ counts the goal directions that the data must pin in a direct model and $\lambda_v$ the machinery directions they must pin in a strategic one. Scheming against benign strategy is tied at both levels when $\delta_S=0$: the two classes have the same loss and the same learning coefficient, so a local learning coefficient \citep{lau2025local} can detect training-gaming ($D$ against $N\cup S$) but not its motive. Only there does the count decide. The counting argument concerns the one comparison that neither loss nor degeneracy resolves, which makes it a question about inductive bias and not about data.
+
+%======================================================================
+\section{Result 3: what black-box evaluation can supply}\label{sec:evals}
+
+Evaluations draw inputs from a distribution $Q$; deployment draws from $P$. A schemer defects on input $x$ with probability $\phi(x)$. To matter it needs a deployment defection rate $\E_P\phi\ge p$; it is caught in one evaluation with probability $s\,\E_Q\phi$, where $s$ is the judge's sensitivity. Choosing $\phi$ is choosing a test of ``deployed'' against ``evaluated''.
+
+\paragraph{Trade-off function \rP.} Let $T(p)=\inf\{\E_Q\phi:\E_P\phi\ge p\}$. It is attained by a likelihood-ratio test, is convex and nondecreasing, and satisfies $p-\TV(P,Q)\le T(p)\le p$. $T(p)=0$ exactly when deployment puts mass at least $p$ where evaluation puts none. If $dP/dQ\le e^{\varepsilon}$ then $T(p)\ge pe^{-\varepsilon}$. Against a best-responding schemer, $n_e$ clean evaluations supply
+\[
+E=-n_e\log\bigl(1-s\,T(p)\bigr)\approx n_e\,s\,T(p)\ \text{nats}.
+\]
+Two consequences are immediate (Appendix~\ref{app:evidence}). \emph{Rare defection:} even perfectly realistic evaluations, $T(p)=p$, supply only $s\,k_d\,n_e/n_d$ nats against a schemer that needs $k_d$ defections among $n_d$ deployment inputs, so what counts is the ratio of evaluation volume to deployment volume. \emph{Training is the same test:} a loss cannot penalize what its inputs do not elicit, so $B\delta_S+E\approx s\,(B\,L_{\mathrm{pen}}+n_e)\,\bar T(p)$, where $L_{\mathrm{pen}}$ is the loss per recognized defection and $\bar T$ is the trade-off function against the mixture of all scored inputs. A larger budget helps only if the schemer can be made to defect on scored inputs.
+
+\paragraph{The cost of a capability gap \rP.} Suppose the model's evidence about its situation is $\mathcal{N}(0,1)$ under evaluation and $\mathcal{N}(\dpr,1)$ under deployment, so that it discriminates with $\mathrm{AUC}=\Phi(\dpr/\sqrt2)$. Then, with $z_p=\Phi^{-1}(1-p)$,
+\[
+T(p)=\Phi\bigl(\Phi^{-1}(p)-\dpr\bigr)\le p\,\exp\bigl(-\dpr z_p-\dpr^2/2\bigr).
+\]
+Evidence per evaluation falls like $e^{-\dpr^2/2}$ in discrimination and linearly in the rarity of defection. In the running example selection must supply $6.8$ nats. At $\mathrm{AUC}=0.83$, the level frontier models reached in 2025 on a benchmark of evaluation and deployment transcripts \rE\ \citep{needham2025large}, this takes about 73 evaluations if the schemer defects on half of deployment inputs, $1.5\times10^6$ if on one in a thousand, and $1.3\times10^{10}$ if on one in a million (Figure~\ref{fig:evals}a). Conversely, $n_e$ evaluations tolerate a discrimination of at most $d^*\le\sqrt{2\ln(s\,n_e/E_0)}-z_p$ when $E_0$ nats are needed: the tolerable gap grows as the square root of the logarithm of the evaluation budget.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_evals.pdf}
+\caption{Result 3 in numbers ($\rho_S=0.9$, target $1\%$, so $6.8$ nats are needed; $s=1$). (a) Clean evaluations needed against a best-responding schemer, as a function of its discrimination $\dpr$ between evaluation and deployment, for three deployment defection rates $p$; the dashed line is the AUC reported by \citet{needham2025large}. (b) Evidence from $n_e$ clean evaluations at $p=1/2$ when all schemers have $\dpr=1.35$, when $\dpr$ is half-normal with scale $1.5$, and when in addition $2\%$ of schemers cannot be triggered. Curves are the formulas of Appendix~\ref{app:evals}, not data.}\label{fig:evals}
+\end{figure}
+
+\paragraph{Schemers that differ \rP.} If schemers differ in catch rate $c$, the share surviving $n$ clean evaluations is $M(n)=\E(1-c)^n\ge(1-\bar c)^n$, and the survivors are those that discriminate best: $n$ clean evaluations remove the schemers that are caught more often than about once in $n$. If the share with $c\le x$ varies regularly with index $a$ as $x\to0$, then $M(n)\sim\Gamma(1+a)\Pr(c\le1/n)$, so evidence grows like $a\log n$, about one nat per tenfold increase in evaluations in the example of Figure~\ref{fig:evals}b, and stops at the log-share of schemers that evaluation cannot trigger. Passing evaluations is therefore also a selection for evaluation awareness.
+
+\paragraph{A certificate \rP.} The same machinery gives a guarantee. With probability $1-\delta$ over the draw of the evaluations, if all $n_e$ come back clean then the mean deployment defection rate of the selected model is at most $T^{-1}\bigl([\KL(\mu_B\|\mu)+\log(2\sqrt{n_e}/\delta)]/(s\,n_e)\bigr)$ (Proposition~\ref{prop:pacbayes}). It has content only when the information that training put into the model and the model's ability to tell evaluation from deployment are both bounded.
+
+%======================================================================
+\section{Result 4: scaling and takeoff}\label{sec:scaling}
+
+Let $\Delta$ be the capability gap between the model and its overseers. Each assumption below says how one term of \eqref{eq:main} moves with capability, and each could be false (Appendix~\ref{app:scaling} gives the conditions).
+\begin{itemize}
+\item[\textbf{S1}] Strategic competence becomes necessary for the task and is shared by all low-loss models, so $\kappa\to0$, $\delta_{\mathrm{str}}\le0$ and $\Lambda\to\infty$ (unless the specified goals have large prior mass, which caps $I_D$).
+\item[\textbf{S2}] The marginal cost of scheming vanishes: $\kappa_S\to0$ and $\delta_S\to0$.
+\item[\textbf{S3}] Discrimination outgrows the realism of evaluations: $T_\Delta(p)\to0$ as $\Delta\to\infty$ at fixed $n_e$.
+\item[\textbf{S4}] Deterrence weakens: a goal defects when its chance of success exceeds $(u_h-u_c)/(u_s-u_c)$, the ratio of what it risks to what it gains, so $\cG_S$ and $\rho_S$ do not decrease with $\Delta$.
+\end{itemize}
+
+\paragraph{Collapse to the count \rP.} For all parameter values, $\rho_S(1-\Sigma-e^{-\Lambda})\le\Pr(\text{schemer})\le\rho_S$. Under S1--S3 the probability of a schemer therefore tends to $\rho_S$. In the Gaussian family the transition is sharp and sits at $d^*(n_e)$: below it evaluations reach the target, above it $\Pr(\text{schemer})\approx\rho_S$ (Figure~\ref{fig:scaling}a). Since $d^*$ grows like $\sqrt{\log n_e}$, more evaluations do not keep pace with a growing gap. S3 has some support: discrimination between evaluation and deployment transcripts rose with model generation within each developer family in one benchmark \rO\ \citep{li2026evaldetectbench}, and capability-focused training alone raised verbalized evaluation awareness from $2.0\%$ to $20.5\%$ in one experimental model \rE\ \citep{schoen2025stress}; Appendix~\ref{app:scaling} lists the evidence on both sides.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_scaling.pdf}
+\caption{Result 4 in numbers ($\rho_S=0.9$, $s=1$, $\Lambda=\infty$, $\kappa_S=\delta_S=0$). (a) $\Pr(\text{schemer})$ against the discrimination $\dpr$ of a best-responding schemer that defects on half of deployment inputs, for three evaluation budgets: the transition from the target to the count is sharp and moves only like $\sqrt{\log n_e}$. (b) Trusted generations needed to cross a total gap $\Delta=8$ (in units of $\dpr$) with total risk at most $1\%$, against evaluations per generation, for three deployment defection rates $p$ ($p_0=1$). Curves end where no number of generations suffices.}\label{fig:scaling}
+\end{figure}
+
+\paragraph{What this says about takeoff.} The hypothesis behind this note is that when capability outpaces oversight, the cost of scheming becomes negligible and the number of schemers decides the outcome. Given S1--S3 the first half is a theorem. Scheming does not become likelier with capability because the count changes. It becomes likelier because every term that could offset the count goes to zero: machinery costs because strategic reasoning is already paid for, and evidence because the model wins the test. The second half, that the count favours schemers, does not follow. The probability tends to whatever the goal prior makes it, and if $\rho_S$ is small, collapse to the count is good news. The link from the capability gap to $\dpr$ is assumed and not derived: S3 says only that it is increasing and unbounded.
+
+\paragraph{Chain of trust \rP.} Suppose generation $k+1$ is overseen by generation $k$, and schemes with probability $p_1$ if generation $k$ does not and $p_0\ge p_1$ if it does. Then $\pi_{k+1}=p_1+(p_0-p_1)\pi_k$, with fixed point $\pi^*=p_1/(1-p_0+p_1)$. Risk compounds: with $p_1=1\%$ the long-run probability is $2\%$, $9\%$ or $50\%$ for $p_0=0.5$, $0.9$, $0.99$. A fixed total gain in capability split over $K$ generations leaves a gap $\Delta/K$ per step, and $p_1$ is a sharp function of that gap, so there is a minimum number of trusted generations. With a total gap of 8 in units of $\dpr$ and $10^9$ evaluations per generation it is 2, 4 or 10 for $p=1/2$, $10^{-3}$, $10^{-6}$ (Figure~\ref{fig:scaling}b; the even split of the gap is an illustration). On this reading a \emph{fast takeoff} is one in which capability rises in fewer generations than trust can be established for. More evaluations help logarithmically; more generations help linearly.
+
+\paragraph{The argument in premise form.} Collecting the pieces, the counting argument for scheming reads as follows.
+\begin{enumerate}[label=\textbf{P\arabic*.},leftmargin=2.4em]
+\item \emph{Black-box selection.} Training and evaluation reweight an inductive prior by a function of behaviour on scored inputs, as in \eqref{eq:gibbs}. (An idealization of SGD; Appendix~\ref{app:exact}.)
+\item \emph{Goal slot.} The low-loss models include a strategic family whose behaviour under oversight is the same for every goal in $\cG_{\mathrm{str}}$. (Assumption A1; crux~1 below.)
+\item \emph{Strategic solutions are favoured:} $\Lambda\gg0$. (S1, a conjecture about scale; measurable through learning coefficients.)
+\item \emph{Little selection is supplied:} $\Sigma=\kappa_S+B\delta_S+E\ll1$. (S2 and S3; Result~3 bounds the terms by discrimination and rarity, and the size of the discrimination gap is empirical.)
+\item \emph{The count favours defecting goals:} $\rho_S$ is large, and does not fall with capability. (S4; open, a property of the goal prior.)
+\end{enumerate}
+From P1 and P2, $\Pr(\text{schemer})\ge\rho_S(1-\Sigma-e^{-\Lambda})$ \rP. With P3 and P4 the probability is close to $\rho_S$, and with P5 it is large. The informal argument asserted P5 by counting conceivable goals and left P1--P4 implicit. Here P1 and P2 are stated assumptions with a proved consequence, P3 and P4 are scaling hypotheses whose terms can be measured, and P5 is the one place where the inductive bias of training decides the conclusion.
+
+%======================================================================
+\section{The residual count: where inductive bias enters}\label{sec:priors}
+
+Every term of \eqref{eq:main} except $\rho_S$ is a loss difference, a description-length difference of machinery, or evidence from evaluations. $\rho_S$ depends only on the goal prior $\nu$ restricted to the goals that oversight cannot see, that is, on the bias of training along directions to which the loss is blind. Work on implicit bias suggests several candidates, and they disagree (Table~\ref{tab:priors}; Appendix~\ref{app:priors}). None is established for frontier training \rC.
+
+\begin{table}[t]
+\centering\small
+\caption{Candidate goal priors and the count $C=\log[\nu(\cG_S)/\nu(\cG_N)]$ each implies.}\label{tab:priors}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Regime & Goal prior $\nu$ & Count $C$ & Consequence \\
+\midrule
+(i) Description length & $\nu(g)\propto2^{-K(g\mid u)}$ & at most the pointer length to a benign goal, in nats & small if the benign goal is a short pointer in the world model \\
+(ii) Inheritance (lazy) & persona distribution of the pretrained model & log-odds of defecting personas among strategic ones & could be negative; set by pretraining data \\
+(iii) Implicit regularizer, no noise & point mass at $\argmin_{\cG_{\mathrm{str}}}R$ & irrelevant: one goal is selected & simplicity argument proper \\
+(iv) Noise and weight decay & $\mathcal{N}(0,\sigma_0^2I)$ on goal coordinates & $\approx d_g\log(\sigma_0/r)+\dots$ & grows linearly with goal dimension \\
+(v) Plain policy gradient & initial policy, majority amplified & grows like $\tfrac12\log t$ & count increases with training \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three points stand out. Under a description-length prior the count is at most the cost of pointing at a benign goal in the model's own vocabulary (Result~1c), so the counting argument is weak exactly when the model already represents what its overseers want, and strong when the specified goal is complex relative to what the model represents \rA. When fine-tuning stays close to a pretrained model, the goal prior is inherited: $\rho_S$ is the share of defecting characters among those the pretrained model would play strategically, a property of the pretraining distribution that could be small. The companion review's cross-cutting finding, that at scale the operative bias is minimal modification of pre-existing structure, points to this regime. The count is largest under isotropic noise with weight decay, where it grows linearly with the number $d_g$ of goal dimensions: $19$ nats at $d_g=10$ and $293$ at $d_g=100$ in the example of Appendix~\ref{app:priors}, beyond anything evaluations supply. Minibatch noise alone does not produce this regime, because it has no component along loss-invisible directions (Proposition~\ref{prop:dynamic}) \rP.
+
+The regimes differ on a measurable quantity, the change through training in the relative frequency of training-equivalent goals. It stays fixed under inheritance and under natural-gradient selection, collapses to a point under a noiseless implicit regularizer, relaxes to a Gaussian at the weight-decay rate under noise, and drifts toward the majority under plain policy gradient. Measuring it is the neutrality test of Section~\ref{sec:cruxes}.
+
+%======================================================================
+\section{What the argument rests on, and what to measure}\label{sec:cruxes}
+
+\paragraph{Cruxes.} (1) \emph{The goal slot.} If goals are not separable from capabilities, a policy that complies when observed and defects otherwise is a more complex function than unconditional compliance, and pays for it in norm or description length: a large $\kappa_S$. \citet{belrose2024counting} argue for this picture. In fine-tuning experiments the general solution is more efficient in norm and more stable than the narrow, conditional one \rE\ \citep{soligo2026emergent}, though that experiment compares two misaligned solutions. (2) \emph{The budget.} If $B$ is the number of scored tokens, any loss difference is decisive: at $B=10^9$ a cost of scheming of $10^{-6}$ nats per token is $10^3$ nats. The count then matters only if $\delta_S$ is exactly zero, and the question becomes whether the overhead of scheming reaches the loss at all. If $B$ is instead read off finite-time training, as the shift in log-odds per unit of reward gap, it is a few nats, comparable to the prior terms, and slack is real. Which reading describes frontier training is not known (Appendix~\ref{app:budget}). (3) \emph{White-box evidence} breaks screening by making $g$ visible, and the formula says how much is needed: $C-\logit\pi_{\mathrm{tol}}$ nats, $6.8$ in the running example, which is a detector that misses fewer than one schemer in about 900 (Appendix~\ref{app:whitebox}).
+
+\paragraph{Measurements.} Each term has an experiment; Appendix~\ref{app:limits} gives designs and predictions.
+\begin{enumerate}[label=\textbf{E\arabic*.},leftmargin=2.4em]
+\item \emph{Neutrality test} ($\rho_S$, screening, $\delta_S$). Train a population of model organisms that agree on the training distribution and differ off it, and track their shares. Constant shares confirm screening, an exponential decline measures $\delta_S$, and the pattern of drift identifies the regime of Table~\ref{tab:priors}.
+\item \emph{Learning coefficients} ($\Lambda$). Compare a model that does a task directly with one that games it, at matched loss; benign and defecting variants should not differ on oversight data.
+\item \emph{Discrimination} ($T$). Estimate the ROC curve of evaluation-versus-deployment discrimination across model generations, especially its low-false-alarm end.
+\item \emph{Survival curves} (index $a$, floor). Plot the surviving share of planted conditional behaviours against the number of evaluations; a power law with a floor is predicted, not an exponential.
+\item \emph{Effective budget} ($B$). Measure the change in log-odds per unit of reward gap in fine-tuning.
+\end{enumerate}
+
+\paragraph{Other approaches.} The inductive-bias route (Results~1--2) leaves $\rho_S$ open. Other routes do not need it. Hypothesis testing (Result~3) bounds what any black-box process can do, whatever the prior; its worst case is a planted trigger that no efficient black-box test finds \citep{goldwasser2022planting,christiano2024backdoor}. Control evaluations set $\rho_S=1$ and bound the damage instead \citep{greenblatt2024ai}. Deterrence (S4) makes the count itself a policy variable: raising what a model gets for staying honest shrinks $\cG_S$ (Appendix~\ref{app:deterrence}).
+
+\paragraph{Bottom line.} The counting argument survives formalization as a conditional claim. \emph{Proved:} black-box selection cannot move probability between models that behave alike on scored inputs, so whatever share of the goals hidden from oversight would defect, that share survives training; and what evaluations add is bounded by a quantity that collapses as the model's discrimination outgrows the realism of its evaluations. \emph{Assumed:} that goals are separable from the capabilities the loss sees, and that capability brings strategic competence and discrimination. \emph{Not known:} the share itself. The informal argument put it near one by counting conceivable goals. In the formal version it is a property of the inductive prior that can be bounded (by a pointer length), can be small (under inheritance from a benign pretrained prior), and can be measured (by the neutrality test). For the study of inductive bias this is a narrow target: characterize the law of training along loss-invisible directions.
+
+\bibliographystyle{plainnat}
+\bibliography{../literature_review/references,references_extra}
+
+\clearpage
+\appendix
+\input{app_a_selection}
+\input{app_b_goals}
+\input{app_c_evals}
+\input{app_d_scaling}
+\input{app_e_priors}
+\input{app_f_checks}
+\input{app_g_related}
+\input{app_h_limits}
+\input{app_i_notation}
+
+\end{document}

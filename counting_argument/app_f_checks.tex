@@ -1,0 +1,29 @@
+%======================================================================
+\section{Numerical checks}\label{app:checks}
+
+Each formula in this note is compared with an independent computation: exhaustive enumeration, Monte Carlo, quadrature or linear programming. The checks validate the mathematics of the stated models. They say nothing about whether those models describe frontier training. All twelve pass. To reproduce, run \texttt{python3 code/checks.py} in the \texttt{counting\_argument} directory (about 90 seconds; fixed seed); the figures are produced by \texttt{code/figures.py} from the closed forms in \texttt{code/model.py}.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Numerical checks (\texttt{code/checks.py}; results in \texttt{code/checks\_output.json}).}\label{tab:checks}
+\begin{tabular}{@{}r>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
+\toprule
+ & Statement & Independent computation & Result \\
+\midrule
+1 & Energy--entropy identity and variational form (Props.~\ref{prop:variational}, \ref{prop:identity}) & 200 random finite models, direct evaluation & largest error $7\times10^{-15}$; no distribution beats the variational minimum \\
+2 & Kraft bound (Prop.~\ref{prop:kraft}) & 200 random prefix codes, complete and incomplete & $H-\bar\ell\le-0.107$ in every case; count ceiling holds \\
+3 & Counting parameters is not counting functions (App.~\ref{app:threecounts}) & $4\times10^6$ random ReLU networks, 5-bit Boolean target, 24 of 32 inputs seen & uniform share $0.0039$; parameter share $0.59$ (2{,}043 fits); the top function has prior probability $0.096$ \\
+4 & Three-class formula (Prop.~\ref{prop:three}) & importance sampling of the reweighted prior on an explicit parameter space, $6\times10^6$ samples & formula $0.4131$, $0.5156$, $0.5627$, $0.5744$ against $0.4129$, $0.5150$, $0.5619$, $0.5735$ at $B=5,10,20,40$; slope of $\Lambda$ in $\log B$: $1.498$ (predicted $1.5$) \\
+5 & Learning coefficients (Prop.~\ref{prop:slt}) & exact integrals and quadrature & exponents $0.5$, $1.5$, $3.0$ for $d=1,3,6$; invisible coordinates add $0$; $x^2y^2$ gives $\lambda=\tfrac12$, $m=2$; volume exponent $2.00$ for $d=4$ \\
+6 & Trade-off function (Props.~\ref{prop:tradeoff}, \ref{prop:gauss}) & linear programming on 300 random pairs $(P,Q)$; Monte Carlo for the Gaussian family & Neyman--Pearson value equals the LP value to $10^{-15}$; convexity, TV, KL and off-support statements hold; bound holds; asymptote within $2\%$ for $p\le10^{-9}$ \\
+7 & Heterogeneous schemers (Prop.~\ref{prop:hetero}) & population of $2\times10^6$ schemers; quadrature & survival $0.339$, $0.107$, $0.035$, $0.0117$, $0.0040$ at $n=10,\dots,10^5$; ratio to the Karamata asymptote $1.0018$ at $n=10^3$ and $1.00005$ at $n=10^{12}$; floor $0.0199$ \\
+8 & PAC-Bayes certificate (Prop.~\ref{prop:pacbayes}) & 3{,}000 simulated evaluation campaigns, 400 models, $\delta=0.05$ & no violation of either bound; median ratio of bound to truth $93$ \\
+9 & Chain of trust (Prop.~\ref{prop:chain}) & $4\times10^5$ simulated chains & largest error $0.0012$ (state) and $0.0013$ (absorbing) \\
+10 & Loss-invisible coordinates (Prop.~\ref{prop:dynamic}) & simulated noisy gradient descent, three loss curvatures & $g$ exactly constant without noise and decay; mean $0.015$--$0.017$ and variance $0.625$--$0.628$ against the predicted $0.0165$ and $0.625$ \\
+11 & Selection geometry (App.~\ref{app:budget}) & direct iteration & multiplicative weights equals the closed form; ratio stays $6.0$ under natural gradient, reaches $769$ under plain gradient \\
+12 & Capability limit (Thm.~\ref{thm:collapse}, Table~\ref{tab:evals}) & direct evaluation & $\Pr(S)=0.9000$ at $\dpr=12$; $d^*=2.47$, $4.35$, $5.68$, $6.76$ for $n_e=10^3,\dots,10^{12}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{One correction the checks forced.} An earlier draft stated $T(p)\approx p\,e^{-\dpr z_p-\dpr^2/2}$ as an approximation. The check showed it is off by a factor of up to two at moderate $p$. The statement is now the inequality of Proposition~\ref{prop:gauss}, with the limit $z_p/(z_p+\dpr)$ for the ratio.

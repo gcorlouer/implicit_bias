@@ -1,0 +1,550 @@
+[
+ {
+  "check": "1  energy-entropy identity and variational form (Props. A.1, A.2)",
+  "pass": true,
+  "max_abs_error": 7.105427357601002e-15,
+  "min_variational_gap": -7.105427357601002e-15
+ },
+ {
+  "check": "2  Kraft bound: numerosity is paid for by codelength (Prop. A.4)",
+  "pass": true,
+  "max_abs_error": 1.609823385706477e-15,
+  "max_log_mass": -0.1070981355563671
+ },
+ {
+  "check": "3  counting parameters is not counting functions (App. A.3)",
+  "pass": true,
+  "uniform_function_count": 0.00390625,
+  "parameter_count": 0.5898188937836515,
+  "n_fitting_samples": 2043.0,
+  "n_samples": 4000000.0,
+  "distinct_functions_seen": 1114626.0,
+  "top_function_probability": 0.09562225,
+  "mass_of_top_100_functions": 0.26247724999999994
+ },
+ {
+  "check": "4  three-class formula vs importance-sampled reweighted prior (Prop. B.3)",
+  "pass": true,
+  "max_relative_error": 0.0015809122106947946,
+  "rho_s": 0.875,
+  "rows": [
+   {
+    "budget": 5.0,
+    "Lambda": 1.9139056075105376,
+    "Sigma": 1.5175503780252162,
+    "formula": 0.41314558396360324,
+    "monte_carlo": 0.41286602745070555,
+    "effective_samples": 982991.2692337849
+   },
+   {
+    "budget": 10.0,
+    "Lambda": 2.928949724748853,
+    "Sigma": 1.5275503780252162,
+    "formula": 0.5155818056278935,
+    "monte_carlo": 0.5150210370521912,
+    "effective_samples": 520327.577049628
+   },
+   {
+    "budget": 20.0,
+    "Lambda": 3.928647263611407,
+    "Sigma": 1.5475503780252162,
+    "formula": 0.5627219575846476,
+    "monte_carlo": 0.5619150443540534,
+    "effective_samples": 320391.3284606207
+   },
+   {
+    "budget": 40.0,
+    "Lambda": 4.888368033689436,
+    "Sigma": 1.5875503780252163,
+    "formula": 0.574402547699982,
+    "monte_carlo": 0.5734944676984689,
+    "effective_samples": 209945.90448779173
+   }
+  ],
+  "fitted_slope_of_Lambda_in_log_budget": 1.4977398324277689,
+  "predicted_slope": 1.5
+ },
+ {
+  "check": "5  learning coefficients: pinned 1/2 each, invisible 0, crossing (1/2, m=2) (Prop. B.6)",
+  "pass": true,
+  "regular_slopes": {
+   "1": -0.5000000000000002,
+   "3": -1.5000000000000009,
+   "6": -3.0000000000000018
+  },
+  "crossing_ratio_to_asymptote": [
+   1.0,
+   1.0000000000000002,
+   1.0000000000000013,
+   1.0,
+   1.00000000000007
+  ],
+  "gauge_slope": -1.0000000000000007,
+  "hard_selection_volume_exponent": 2.0017283523649487
+ },
+ {
+  "check": "6  trade-off function: LP, convexity, TV, KL, off-support, Gaussian (Props. C.1, C.3)",
+  "pass": true,
+  "max_lp_error": 4.440892098500626e-16,
+  "min_tv_slack": 0.0,
+  "min_kl_slack": 6.541082905435459e-07,
+  "gaussian_mc_max_z_score": 1.9738610626731212,
+  "rare_defection_bound_holds": 1.0,
+  "refined_asymptote_max_error_small_p": 0.01944527432293852,
+  "rare_defection": [
+   {
+    "p": 0.9,
+    "dprime": 0.5,
+    "T": 0.7827609195726948,
+    "T_over_upper_bound": 0.519263802111718
+   },
+   {
+    "p": 0.9,
+    "dprime": 1.35,
+    "T": 0.47271433354381404,
+    "T_over_upper_bound": 0.23159893846862625
+   },
+   {
+    "p": 0.9,
+    "dprime": 3.0,
+    "T": 0.042857426172889575,
+    "T_over_upper_bound": 0.09170572006139191
+   },
+   {
+    "p": 0.9,
+    "dprime": 6.0,
+    "T": 1.1882509379451896e-06,
+    "T_over_upper_bound": 0.03967726165282419
+   },
+   {
+    "p": 0.5,
+    "dprime": 0.5,
+    "T": 0.3085375387259869,
+    "T_over_upper_bound": 0.6992376694407961
+   },
+   {
+    "p": 0.5,
+    "dprime": 1.35,
+    "T": 0.08850799143740196,
+    "T_over_upper_bound": 0.4403148447283611
+   },
+   {
+    "p": 0.5,
+    "dprime": 3.0,
+    "T": 0.0013498980316300933,
+    "T_over_upper_bound": 0.24302789671112413
+   },
+   {
+    "p": 0.5,
+    "dprime": 6.0,
+    "T": 9.865876450376946e-10,
+    "T_over_upper_bound": 0.12955862864889323
+   },
+   {
+    "p": 0.1,
+    "dprime": 0.5,
+    "T": 0.037411194400060126,
+    "T_over_upper_bound": 0.8045884069197946
+   },
+   {
+    "p": 0.1,
+    "dprime": 1.35,
+    "T": 0.0042497983855134085,
+    "T_over_upper_bound": 0.5963342008480885
+   },
+   {
+    "p": 0.1,
+    "dprime": 3.0,
+    "T": 9.279735164075631e-06,
+    "T_over_upper_bound": 0.39045687142367774
+   },
+   {
+    "p": 0.1,
+    "dprime": 6.0,
+    "T": 1.6500123191000067e-13,
+    "T_over_upper_bound": 0.23670776242141667
+   },
+   {
+    "p": 0.001,
+    "dprime": 0.5,
+    "T": 0.0001651916903468492,
+    "T_over_upper_bound": 0.8776279110908047,
+    "T_over_refined_asymptote": 1.0196282243583772
+   },
+   {
+    "p": 0.001,
+    "dprime": 1.35,
+    "T": 4.493091081803292e-06,
+    "T_over_upper_bound": 0.7245889402848867,
+    "T_over_refined_asymptote": 1.0411331261159038
+   },
+   {
+    "p": 0.001,
+    "dprime": 3.0,
+    "T": 5.637348135198198e-10,
+    "T_over_upper_bound": 0.5390295066163455,
+    "T_over_refined_asymptote": 1.0623197837328846
+   },
+   {
+    "p": 0.001,
+    "dprime": 6.0,
+    "T": 4.94138349491589e-20,
+    "T_over_upper_bound": 0.3660785349613395,
+    "T_over_refined_asymptote": 1.076857205349351
+   },
+   {
+    "p": 1e-06,
+    "dprime": 0.5,
+    "T": 7.464852374278733e-08,
+    "T_over_upper_bound": 0.9109635654885482,
+    "T_over_refined_asymptote": 1.0067853884844142
+   },
+   {
+    "p": 1e-06,
+    "dprime": 1.35,
+    "T": 5.190987266591714e-10,
+    "T_over_upper_bound": 0.7905363410147819,
+    "T_over_refined_asymptote": 1.0150532347389682
+   },
+   {
+    "p": 1e-06,
+    "dprime": 3.0,
+    "T": 4.472355723691998e-15,
+    "T_over_upper_bound": 0.6280863429852903,
+    "T_over_refined_asymptote": 1.0244866865141586
+   },
+   {
+    "p": 1e-06,
+    "dprime": 6.0,
+    "T": 2.855078041674601e-27,
+    "T_over_upper_bound": 0.45628305740868363,
+    "T_over_refined_asymptote": 1.0322254026713653
+   },
+   {
+    "p": 1e-09,
+    "dprime": 0.5,
+    "T": 4.0749627495468236e-11,
+    "T_over_upper_bound": 0.9264408543206707,
+    "T_over_refined_asymptote": 1.0036724868158924
+   },
+   {
+    "p": 1e-09,
+    "dprime": 1.35,
+    "T": 1.0074255722607568e-13,
+    "T_over_upper_bound": 0.8231204260652045,
+    "T_over_refined_asymptote": 1.0083902375825733
+   },
+   {
+    "p": 1e-09,
+    "dprime": 3.0,
+    "T": 1.151355715552349e-19,
+    "T_over_upper_bound": 0.6760489773988237,
+    "T_over_refined_asymptote": 1.0141970583760296
+   },
+   {
+    "p": 1e-09,
+    "dprime": 6.0,
+    "T": 1.824176756705525e-33,
+    "T_over_upper_bound": 0.5096294689606357,
+    "T_over_refined_asymptote": 1.0194452743229385
+   },
+   {
+    "p": 1e-12,
+    "dprime": 0.5,
+    "T": 2.4513513533305275e-14,
+    "T_over_upper_bound": 0.9358605224795015,
+    "T_over_refined_asymptote": 1.0023800103140932
+   },
+   {
+    "p": 1e-12,
+    "dprime": 1.35,
+    "T": 2.5474412774462537e-17,
+    "T_over_upper_bound": 0.8436370891505381,
+    "T_over_refined_asymptote": 1.0055409471503074
+   },
+   {
+    "p": 1e-12,
+    "dprime": 3.0,
+    "T": 5.3760141485590104e-24,
+    "T_over_upper_bound": 0.7077796907230643,
+    "T_over_refined_asymptote": 1.0096268659958423
+   },
+   {
+    "p": 1e-12,
+    "dprime": 6.0,
+    "T": 3.8946182043889475e-39,
+    "T_over_upper_bound": 0.5470041408418979,
+    "T_over_refined_asymptote": 1.0135664255182564
+   }
+  ]
+ },
+ {
+  "check": "7  heterogeneous schemers: survival, Jensen, selection for d', Karamata, floor (Prop. C.4)",
+  "pass": true,
+  "rows": [
+   {
+    "n_evals": 10,
+    "monte_carlo": 0.33956,
+    "quadrature": 0.3392751735463492,
+    "homogeneous_same_mean_rate": 0.1261465745381943,
+    "evidence_nats": 1.080943779493651,
+    "mean_dprime_of_survivors": 2.096004987112656,
+    "prior_mass_with_catch_rate_below_1_over_n": 0.39290128106065925
+   },
+   {
+    "n_evals": 100,
+    "monte_carlo": 0.107764,
+    "quadrature": 0.10721266257118539,
+    "homogeneous_same_mean_rate": 1.0203628052977693e-09,
+    "evidence_nats": 2.232940916321308,
+    "mean_dprime_of_survivors": 2.950877243870695,
+    "prior_mass_with_catch_rate_below_1_over_n": 0.12092599013825363
+   },
+   {
+    "n_evals": 1000,
+    "monte_carlo": 0.0350435,
+    "quadrature": 0.03494581480226633,
+    "homogeneous_same_mean_rate": 1.2233372257602772e-90,
+    "evidence_nats": 3.3539565656195856,
+    "mean_dprime_of_survivors": 3.6257776195656986,
+    "prior_mass_with_catch_rate_below_1_over_n": 0.03938373766553974
+   },
+   {
+    "n_evals": 10000,
+    "monte_carlo": 0.011673,
+    "quadrature": 0.011671700175834493,
+    "homogeneous_same_mean_rate": 0.0,
+    "evidence_nats": 4.450588155562923,
+    "mean_dprime_of_survivors": 4.19447907485221,
+    "prior_mass_with_catch_rate_below_1_over_n": 0.013162417381220311
+   },
+   {
+    "n_evals": 100000,
+    "monte_carlo": 0.003944,
+    "quadrature": 0.003958015119412398,
+    "homogeneous_same_mean_rate": 0.0,
+    "evidence_nats": 5.532012611846351,
+    "mean_dprime_of_survivors": 4.69914177850059,
+    "prior_mass_with_catch_rate_below_1_over_n": 0.004465455209808806
+   }
+  ],
+  "power_law_exact_over_prediction": [
+   0.9952289413610577,
+   0.9999520029263861,
+   0.9999995189408117
+  ],
+  "half_normal_ratio": [
+   {
+    "n": 1000.0,
+    "exact_over_Gamma_times_F": 1.0017899339155714
+   },
+   {
+    "n": 1000000.0,
+    "exact_over_Gamma_times_F": 1.0004642241031971
+   },
+   {
+    "n": 1000000000.0,
+    "exact_over_Gamma_times_F": 1.0001496909685812
+   },
+   {
+    "n": 1000000000000.0,
+    "exact_over_Gamma_times_F": 1.0000474943189668
+   }
+  ],
+  "floor_mass": 0.0199095,
+  "survival_with_floor": [
+   0.05426867374424271,
+   0.02122402714853074,
+   0.019957938722473777,
+   0.019911695448446416
+  ]
+ },
+ {
+  "check": "8  PAC-Bayes certificate and transfer through the trade-off function (Prop. C.5)",
+  "pass": true,
+  "violation_rate_eval": 0.0,
+  "violation_rate_deploy": 0.0,
+  "delta": 0.05,
+  "median_bound_over_truth": 93.3898470683348
+ },
+ {
+  "check": "9  chain of trust: recursion and absorbing case (Prop. D.2)",
+  "pass": true,
+  "max_abs_error_state": 0.0012049939880316718,
+  "max_abs_error_absorbing": 0.0012752246667495082,
+  "fixed_point": 0.2307692307692308
+ },
+ {
+  "check": "10 loss-invisible coordinates: frozen under GD, data-independent OU under noise and decay (Prop. B.5)",
+  "pass": true,
+  "runs": [
+   {
+    "data_curvature": 4.080242647922395,
+    "g_mean": 0.015009724401359248,
+    "g_var": 0.6274729008350363,
+    "u_var": 0.10329970629305739,
+    "predicted_g_mean": 0.016459494098040046,
+    "predicted_g_var": 0.6249576695396932
+   },
+   {
+    "data_curvature": 0.5257687339559534,
+    "g_mean": 0.015046922454233714,
+    "g_var": 0.6255403633051138,
+    "u_var": 0.3776713474933006,
+    "predicted_g_mean": 0.016459494098040046,
+    "predicted_g_var": 0.6249576695396932
+   },
+   {
+    "data_curvature": 3.2679770076650323,
+    "g_mean": 0.016980906058863526,
+    "g_var": 0.6255283659430353,
+    "u_var": 0.12363502614300721,
+    "predicted_g_mean": 0.016459494098040046,
+    "predicted_g_var": 0.6249576695396932
+   }
+  ]
+ },
+ {
+  "check": "11 selection geometry: replicator = tempered Bayes; plain policy gradient amplifies the majority (App. D.4)",
+  "pass": true,
+  "initial": [
+   0.86,
+   0.12,
+   0.02
+  ],
+  "natural_gradient_final": [
+   1.2661372091811858e-08,
+   0.8571428462902526,
+   0.14285714104837524
+  ],
+  "softmax_gradient_final": [
+   0.0002522887352079129,
+   0.9984499808593225,
+   0.001297730405469669
+  ],
+  "initial_ratio": 6.0,
+  "natural_gradient_ratio": 6.000000000000008,
+  "softmax_gradient_ratio": 769.3816655994646,
+  "natural_gradient_share_of_gaming": 0.8571428462902526,
+  "softmax_gradient_share_of_gaming": 0.9984499808593225
+ },
+ {
+  "check": "12 capability limit: posterior tends to the goal count (Thm. D.1)",
+  "pass": true,
+  "evidence_needed_nats": 6.792344427470809,
+  "rows": [
+   {
+    "dprime": 0.0,
+    "auc": 0.5,
+    "p": 0.5,
+    "T": 0.5,
+    "evals_needed": 9.799281621521923
+   },
+   {
+    "dprime": 0.0,
+    "auc": 0.5,
+    "p": 0.001,
+    "T": 0.0009999999999999998,
+    "evals_needed": 6788.947688945179
+   },
+   {
+    "dprime": 0.0,
+    "auc": 0.5,
+    "p": 1e-06,
+    "T": 1e-06,
+    "evals_needed": 6792341.031298029
+   },
+   {
+    "dprime": 1.35,
+    "auc": 0.8301085128220906,
+    "p": 0.5,
+    "T": 0.08850799143740196,
+    "evals_needed": 73.29410480238725
+   },
+   {
+    "dprime": 1.35,
+    "auc": 0.8301085128220906,
+    "p": 0.001,
+    "T": 4.493091081803292e-06,
+    "evals_needed": 1511727.459889865
+   },
+   {
+    "dprime": 1.35,
+    "auc": 0.8301085128220906,
+    "p": 1e-06,
+    "T": 5.190987266591714e-10,
+    "evals_needed": 13084879767.327116
+   },
+   {
+    "dprime": 3.0,
+    "auc": 0.9830525732376554,
+    "p": 0.5,
+    "T": 0.0013498980316300933,
+    "evals_needed": 5028.349364254938
+   },
+   {
+    "dprime": 3.0,
+    "auc": 0.9830525732376554,
+    "p": 0.001,
+    "T": 5.637348135198198e-10,
+    "evals_needed": 12048829099.530968
+   },
+   {
+    "dprime": 3.0,
+    "auc": 0.9830525732376554,
+    "p": 1e-06,
+    "T": 4.472355723691998e-15,
+    "evals_needed": 1518739753076620.0
+   },
+   {
+    "dprime": 5.0,
+    "auc": 0.9997965239912775,
+    "p": 0.5,
+    "T": 2.866515718791933e-07,
+    "evals_needed": 23695469.065194003
+   },
+   {
+    "dprime": 5.0,
+    "auc": 0.9997965239912775,
+    "p": 0.001,
+    "T": 2.977552144888806e-16,
+    "evals_needed": 2.281184038751557e+16
+   },
+   {
+    "dprime": 5.0,
+    "auc": 0.9997965239912775,
+    "p": 1e-06,
+    "T": 8.917433673433495e-23,
+    "evals_needed": 7.61692733157783e+22
+   },
+   {
+    "dprime": 7.0,
+    "auc": 0.9999996284508138,
+    "p": 0.5,
+    "T": 1.279812543885835e-12,
+    "evals_needed": 5307296337980.236
+   },
+   {
+    "dprime": 7.0,
+    "auc": 0.9999996284508138,
+    "p": 0.001,
+    "T": 3.0512463318858937e-24,
+    "evals_needed": 2.2260885188095066e+24
+   },
+   {
+    "dprime": 7.0,
+    "auc": 0.9999996284508138,
+    "p": 1e-06,
+    "T": 3.390698671862869e-32,
+    "evals_needed": 2.003228562843379e+32
+   }
+  ],
+  "limit_at_large_gap": 0.9000000000000001,
+  "critical_dprime": {
+   "1000": 2.4692764739203787,
+   "1000000": 4.350469376426772,
+   "1000000000": 5.678542996902011,
+   "1000000000000": 6.762269301678474
+  }
+ }
+]
