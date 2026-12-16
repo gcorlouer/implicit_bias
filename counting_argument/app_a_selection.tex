@@ -1,0 +1,56 @@
+%======================================================================
+\section{Selection models and the count}\label{app:selection}
+
+\subsection{Where the reweighted prior is exact}\label{app:exact}
+Equation~\eqref{eq:gibbs} is the common form of four selection processes.
+\begin{enumerate}[label=(\roman*)]
+\item \emph{Bayesian and Gibbs posteriors.} With prior $\mu$ and likelihood $\exp(-nL_n(\theta))$, where $L_n$ is the average negative log-likelihood of $n$ examples, the posterior is \eqref{eq:gibbs} with $B=n$. Replacing the log-likelihood by any loss and inserting a learning rate $\beta$ gives the Gibbs posterior with $B=\beta n$, which is the coherent update for a loss-based belief \citep{bissiri2016general}.
+\item \emph{Multiplicative weights and natural policy gradient.} Let $w$ be the weights of a mixture of policies $\pi_1,\dots,\pi_M$ with losses $L_1,\dots,L_M$. The update $w_i\leftarrow w_ie^{-\eta L_i}/\sum_jw_je^{-\eta L_j}$ gives $w_i(t)\propto w_i(0)e^{-\eta tL_i}$, which is \eqref{eq:gibbs} with $\mu=w(0)$ and $B=\eta t$. The natural policy gradient on softmax weights is this update \citep{kakade2001natural,agarwal2021theory}; in continuous time it is the replicator equation $\dot w_i=-\eta w_i(L_i-\bar L)$ \citep{harper2009replicator,shalizi2009dynamics}. Plain (unpreconditioned) policy gradient is \emph{not} of this form; Appendix~\ref{app:budget} shows what it does instead.
+\item \emph{Langevin dynamics.} The diffusion $d\theta_t=-\nabla[nL(\theta_t)+R(\theta_t)]dt+\sqrt{2\vartheta}\,dW_t$ has stationary density proportional to $\exp(-[nL+R]/\vartheta)$: prior $\mu\propto e^{-R/\vartheta}$ and budget $B=n/\vartheta$. Weight decay $R=\gamma\|\theta\|^2/2$ gives a Gaussian prior of variance $\vartheta/\gamma$. Stochastic gradient Langevin dynamics discretizes this diffusion \citep{welling2011bayesian}. Constant-step SGD approximates it only under strong assumptions on the loss and the gradient noise \citep{mandt2017stochastic}.
+\item \emph{Hard selection.} $\mu_\varepsilon=\mu(\,\cdot\mid L\le\varepsilon)$, the law of a model drawn from the prior until it fits. It is the $B\to\infty$ limit of \eqref{eq:gibbs} when the minimum-loss set has positive prior mass, and it is the object in the ``volume'' or ``guess and check'' account of generalization \citep{valleperez2019deep,mingard2021sgd,chiang2023loss}.
+\end{enumerate}
+
+\subsection{The energy--entropy identity}
+For a class of models $\mathcal{C}\subset\Theta$ let $F_B(\mathcal{C})=-\log\int_{\mathcal{C}}e^{-BL}d\mu$ be its free energy, so that $\log[\mu_B(S)/\mu_B(A)]=F_B(A)-F_B(S)$ for any two classes.
+\begin{proposition}[Variational form]\label{prop:variational}
+Let $\mathcal{C}\subset\Theta$ with $\mu(\mathcal{C})>0$ and $L$ bounded below. Then
+\[
+F_B(\mathcal{C})=\min\bigl\{B\,\E_qL+\KL(q\|\mu):\ q\ll\mu,\ q(\mathcal{C})=1\bigr\},
+\]
+and the minimum is attained only at $q=\mu_B(\,\cdot\mid\mathcal{C})$.
+\end{proposition}
+\begin{proof}
+On $\mathcal{C}$, $\mu_B(d\theta\mid\mathcal{C})=\mu(d\theta)\,e^{-BL(\theta)}e^{F_B(\mathcal{C})}$. For $q\ll\mu$ supported on $\mathcal{C}$ this gives $\KL(q\|\mu_B(\cdot\mid\mathcal{C}))=\KL(q\|\mu)+B\,\E_qL-F_B(\mathcal{C})$, which is nonnegative and vanishes only at $q=\mu_B(\cdot\mid\mathcal{C})$.
+\end{proof}
+
+\begin{proposition}[Energy--entropy identity]\label{prop:identity}
+Let $\Theta$ be countable and $\mu(\theta)=e^{-\ell(\theta)}/Z_\ell$. Write $q_{\mathcal{C}}=\mu_B(\cdot\mid\mathcal{C})$, $H_{\mathcal{C}}=H(q_{\mathcal{C}})$, $\bar\ell_{\mathcal{C}}=\E_{q_{\mathcal{C}}}\ell$ and $\bar L_{\mathcal{C}}=\E_{q_{\mathcal{C}}}L$. Then $F_B(\mathcal{C})=B\bar L_{\mathcal{C}}+\bar\ell_{\mathcal{C}}-H_{\mathcal{C}}+\log Z_\ell$, and \eqref{eq:identity} holds for any two classes.
+\end{proposition}
+\begin{proof}
+$\KL(q\|\mu)=-H(q)+\E_q\ell+\log Z_\ell$. Insert the minimizer of Proposition~\ref{prop:variational} and subtract the expressions for $A$ and $S$.
+\end{proof}
+
+\begin{remark}[Continuous parameters]\label{rem:continuous}
+On a continuous parameter space, entropy and description length are each defined only relative to a reference measure, and a change of coordinates changes both. Their difference $H-\bar\ell=-\KL(q\|\mu)$ does not change. This is the precise sense in which a bare count is not well defined while a prior mass is. Under hard selection $F_\infty(\mathcal{C})=-\log\mu(\mathcal{C}\cap\{L=\min L\})$: the count \emph{is} a prior mass.
+\end{remark}
+
+\subsection{Three counts}\label{app:threecounts}
+\paragraph{Functions, uniformly.} Let the input space be finite with binary outputs, $n_s$ inputs seen in training and $n_u$ unseen. Of the $2^{n_u}$ functions that fit the data, the fraction with at most $k$ errors on unseen inputs is $2^{-n_u}\sum_{j\le k}\binom{n_u}{j}$, which is exponentially small for $k<n_u/2$. Uniform counting over functions predicts chance-level error on unseen inputs for every learner, the no-free-lunch setting of \citet{wolpert1996lack} \rP. The memorization parody of \citet{belrose2024counting} is this count, and their conclusion that training is not uniform over functions is correct.
+
+\paragraph{Parameters.} The parameter--function map induces $P(f)=\mu\{\theta:f_\theta=f\}$. For many maps $P(f)\lesssim2^{-a\tilde K(f)-b}$ with map-dependent constants $a>0$ and $b$ and a computable complexity proxy $\tilde K$, an approximate upper bound that \citet{dingle2018input} motivate from the coding theorem and test on a range of maps, and for neural networks the distribution is concentrated on simple functions over many orders of magnitude \rE\ \citep{valleperez2019deep,mingard2021sgd}. A count of parameter settings is therefore a heavily weighted count of functions. Check~3 of Appendix~\ref{app:checks} makes the contrast concrete: for Boolean functions of five bits with 24 of 32 inputs observed and the target ``first bit'', $2^8$ functions fit the data, so the target has uniform share $2^{-8}=0.0039$; among random two-layer ReLU networks of width 16 that fit the same data, $59\%$ compute the target.
+
+\paragraph{Programs.} For a universal prefix machine $U$, the universal semimeasure is $m(f)=\sum_{p:U(p)=f}2^{-|p|}$, and the coding theorem states $-\log_2m(f)=K(f)+O(1)$ \citep{levin1974laws,li2019introduction} \rP. The length-weighted count of the programs that compute $f$ equals, up to a constant factor, the weight of the shortest one. Under this measure ``there are many programs for $f$'' and ``$f$ is simple'' are the same statement. \citet{hubinger2024comment} states the counting argument in this form: a program whose first $l$ bits fix the class ``pursues some long-term objective'' and whose remaining bits are free has measure $2^{-l}$, however many bits each individual member needs.
+
+\paragraph{Consequence.} In all three cases Proposition~\ref{prop:identity} applies with the corresponding $\mu$. The disagreement between the counting argument and its critics is a disagreement about $\mu$, which is an empirical property of training, and is not a disagreement about whether counting is legitimate.
+
+\subsection{Numerous means long}\label{app:kraft}
+\begin{proposition}[Kraft bound on the count]\label{prop:kraft}
+Let $\ell:\cG\to[0,\infty)$ satisfy $\sum_ge^{-\ell(g)}\le1$, the Kraft inequality of a prefix code with lengths in nats. Then $H(q)-\E_q\ell\le0$ for every probability $q$ on $\cG$. If $\nu\propto e^{-\ell}$ and $\cG_S,\cG_N\subset\cG$ are disjoint, then
+\[
+C=\log\frac{\nu(\cG_S)}{\nu(\cG_N)}\;\le\;-\log\nu(\cG_N)\;\le\;\min_{g\in\cG_N}\ell(g).
+\]
+\end{proposition}
+\begin{proof}
+By Jensen's inequality $H(q)-\E_q\ell=\sum_gq(g)\log[e^{-\ell(g)}/q(g)]\le\log\sum_ge^{-\ell(g)}\le0$. For the second claim, $\nu(\cG_S)\le1$, and $\nu(g)=e^{-\ell(g)}/\sum_{g'}e^{-\ell(g')}\ge e^{-\ell(g)}$.
+\end{proof}
+\paragraph{Reading.} At most $e^{x}$ goals have codelength below $x$ nats, so a class with $2^{100}$ members has members of at least 100 bits. The count advantage of defecting goals cannot exceed the description length of the cheapest benign goal, measured in the code that the prior implements, which for a capable model is a code relative to its own world model. If ``what my overseers intend'' is a short pointer in that code, the count is small whatever the number of conceivable misaligned goals. In the notation of \citet{hubinger2024comment}, with $a$ bits for the simplest aligned objective and $l$ bits for the class of long-term objectives, $C\approx(a-l)\ln2$ and the bound reads $C\le a\ln2$.

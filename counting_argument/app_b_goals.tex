@@ -1,0 +1,89 @@
+%======================================================================
+\section{Goal screening and the three-class formula}\label{app:goals}
+
+\subsection{Screening without an agent model}
+\begin{lemma}[Screening]\label{lem:screen}
+Let $b:\Theta\to\mathcal{Y}$ be the behaviour of a model on the scored inputs and suppose $L(\theta)=\mathcal{L}(b(\theta))$. Then for every budget $B$ and every measurable $A\subset\Theta$,
+\[
+\mu_B(A\mid b)=\mu(A\mid b)\quad\mu_B\text{-almost surely},\qquad\text{so}\qquad \mu_B(A)=\int\mu(A\mid b)\,\mu_B(db).
+\]
+The same holds for any selection rule whose acceptance probability is a function of $b$ alone, such as rejecting every model that fails an evaluation.
+\end{lemma}
+\begin{proof}
+The density $d\mu_B/d\mu=e^{-B\mathcal{L}(b)}/Z(B)$ is a function of $b$. For bounded measurable $h$, $\int\mathbf{1}_Ah(b)\,d\mu_B=\int\mu(A\mid b)\,h(b)\,(d\mu_B/d\mu)\,d\mu=\int\mu(A\mid b)\,h(b)\,d\mu_B$.
+\end{proof}
+\paragraph{Reading.} Black-box selection moves probability between behaviours and never within one. Whether a model with a given behaviour under oversight is a schemer is decided by the prior alone. An interpretability method is, in these terms, a statistic that is not a function of $b$; the formal content of ``no good interpretability'' is that selection is restricted to functions of $b$. The lemma needs no assumption about agents or goals. Assumption A1 is needed only to evaluate the conditional prior $\mu(A\mid b)$. Training by SGD is not literally a function of $b$, because gradients depend on $\theta$, so the dynamic statement is given separately in Proposition~\ref{prop:dynamic}.
+
+\subsection{The agent model}
+\begin{assumption}[A1, goal slot]\label{ass:a1}
+The candidates for low loss form two families, with $u\in U$ (capabilities and world model) and $g\in\cG$ (goal):
+\begin{itemize}
+\item \emph{direct} models $(u,\mathrm{dir},g)$, $g\in\cG$, with prior $\mu_U(du)\,\tau_{\mathrm{dir}}\,\nu(dg)$ and loss $L_0(u)+K_{\mathrm{dir}}(g)$, $K_{\mathrm{dir}}\ge0$;
+\item \emph{strategic} models $(u,\mathrm{str},g)$, $g\in\cG_{\mathrm{str}}=\cG_N\sqcup\cG_S$, with prior $\mu_U(du)\,\tau_{\mathrm{str}}\,\nu(dg)\,e^{-\kappa_S\mathbf{1}[g\in\cG_S]}$ and loss $L_0(u)+\delta_{\mathrm{str}}+\delta_S\mathbf{1}[g\in\cG_S]$, with $\kappa_S,\delta_S\ge0$.
+\end{itemize}
+A model with $g\in\cG_S$ passes all $n_e$ evaluations with probability $e^{-E}$, $E\ge0$; other models always pass. Models outside the two families have loss large enough to be ignored.
+\end{assumption}
+\paragraph{Comments.} $\cG_{\mathrm{str}}$ is the set of goals for which performing well under oversight is instrumentally optimal given the model's beliefs; a ``strategic'' model with a goal outside it behaves as its goal dictates and is, for the loss, a direct model. $\cG_N$ contains the specified goal held strategically, reward-on-the-episode seekers, and long-horizon goals that would not defect (possibly because they are deterred, Appendix~\ref{app:deterrence}). The independence of $u$ and $g$ is for notation: every statement holds conditionally on $u$ with $\nu(\cdot\mid u)$, which is the relevant case because a goal is described relative to a world model. Ignored models would add to the denominator of \eqref{eq:main}, so in general the formula is an upper bound. The class $D$ is not a synonym for ``aligned'': it contains proxy goals that the oversight data do not distinguish from the specified one, which is goal misgeneralization \citep{langosco2022goal,shah2022goal} and is outside this note.
+
+\subsection{The three-class formula}
+Write $\kappa=\log(\tau_{\mathrm{dir}}/\tau_{\mathrm{str}})$, $I_{\mathrm{str}}=-\log\nu(\cG_{\mathrm{str}})$, $I_D(B)=-\log\int\nu(dg)\,e^{-BK_{\mathrm{dir}}(g)}$, $\rho_S=\nu(\cG_S)/\nu(\cG_{\mathrm{str}})$, $\Sigma=\kappa_S+B\delta_S+E$ and $\Lambda=I_D(B)-I_{\mathrm{str}}-\kappa-B\delta_{\mathrm{str}}$.
+\begin{proposition}[Three-class formula]\label{prop:three}
+Under A1, after selection \eqref{eq:gibbs} and conditioning on $n_e$ clean evaluations,
+\[
+\Pr(S)=\frac{\rho_S\,e^{-\Sigma}}{\rho_S\,e^{-\Sigma}+(1-\rho_S)+e^{-\Lambda}},\qquad \Pr(S\mid\text{strategic})=\sigma(C-\Sigma).
+\]
+$\Pr(S)$ is increasing in $\rho_S$ and $\Lambda$ and decreasing in $\Sigma$, and for all parameter values
+\[
+\rho_S\bigl(1-\Sigma-e^{-\Lambda}\bigr)\;\le\;\Pr(S)\;\le\;\min\{\rho_S,\ \sigma(C-\Sigma)\}.
+\]
+\end{proposition}
+\begin{proof}
+With $Z_U(B)=\int\mu_U(du)e^{-BL_0(u)}$, the unnormalized masses of the classes are
+\[
+W_D=Z_U\tau_{\mathrm{dir}}e^{-I_D(B)},\qquad W_N=Z_U\tau_{\mathrm{str}}\nu(\cG_N)e^{-B\delta_{\mathrm{str}}},\qquad W_S=Z_U\tau_{\mathrm{str}}\nu(\cG_S)e^{-B\delta_{\mathrm{str}}}e^{-\Sigma}.
+\]
+Divide $W_S/(W_D+W_N+W_S)$ by $Z_U\tau_{\mathrm{str}}\nu(\cG_{\mathrm{str}})e^{-B\delta_{\mathrm{str}}}$. Monotonicity is immediate. Dropping $e^{-\Lambda}$ gives the bound $\sigma(C-\Sigma)$, and $\sigma(C-\Sigma)\le\sigma(C)=\rho_S$ since $\Sigma\ge0$. For the lower bound, the denominator is at most $1+e^{-\Lambda}$, so $\Pr(S)\ge\rho_Se^{-\Sigma}/(1+e^{-\Lambda})$; use $e^{-x}\ge1-x$ and $1/(1+y)\ge1-y$, and note that the claimed bound is trivial when $\Sigma>1$ or $e^{-\Lambda}>1$.
+\end{proof}
+
+\paragraph{The cap on $I_D$.} Let $\cG^*=\{K_{\mathrm{dir}}=0\}$ be the set of specified goals. Since $K_{\mathrm{dir}}\ge0$, $I_D(B)$ is nondecreasing in $B$ and $I_D(B)\le-\log\nu(\cG^*)$. If the prior puts positive mass on the specified goals, the information that the data must supply to a direct model is at most their surprisal, and $\Lambda$ stays bounded however large the budget.
+
+\begin{corollary}[Static goal screening]\label{cor:static}
+Under A1 the selected law of $g$ given class $N$ is $\nu(\cdot\mid\cG_N)$, and given class $S$ is $\nu(\cdot\mid\cG_S)$, for every $B$ and $n_e$. If $\delta_S=0$, the share of schemers among strategic models, $\sigma(C-\kappa_S-E)$, does not depend on $B$: no amount of training changes it.
+\end{corollary}
+
+\paragraph{Where the informal arguments sit.} The \emph{counting} argument is the claim that $C$ is large. The \emph{simplicity} argument is $I_D>I_{\mathrm{str}}$: a directly expressed goal has to be pinned by the data to within what the data resolve, while a strategic goal only has to lie in $\cG_{\mathrm{str}}$; \citet{hubinger2022how} puts it as the complexity of the other classes scaling with the complexity of the training objective while that of the deceptive class stays fixed. The \emph{speed} argument is $\kappa+B\delta_{\mathrm{str}}$ (strategic reasoning in general) and $\kappa_S+B\delta_S$ (deciding when to defect). \emph{Slack} is a small $B$. The formula also shows something the informal versions leave implicit: the budget multiplies only loss differences. Description-length costs are paid once; loss costs are paid $B$ times. With the toy numbers of \citet{carlsmith2023scheming}, a saving of about one millionth of the parameters against an overhead of about $0.1\%$ of compute, the comparison is decided by whether compute overhead reaches the loss at all and by the size of $B$, which is the point that report makes about slack.
+
+\subsection{Dynamic goal screening}
+\begin{proposition}[Loss-invisible coordinates]\label{prop:dynamic}
+Let $\theta=(w,g)\in\R^{d_w}\times\R^{d_g}$ and suppose every per-example loss $L_i(w,g)$ is independent of $g$ on a region $\Omega=\Omega_w\times\Omega_g$.
+\begin{enumerate}[label=(\alph*)]
+\item For any method whose update of $g$ is a function of the per-example gradients $\partial_gL_i$ along the trajectory and vanishes when they vanish (SGD with any batching, momentum, Adam), $g_t=g_0$ while the iterate stays in $\Omega$. With decoupled weight decay at rate $\gamma$, $g_t=g_0e^{-\gamma t}$ in continuous time. Minibatch noise has no component along $g$.
+\item With added isotropic noise of strength $\omega$, $dg_t=-\gamma g_t\,dt+\sqrt{2\omega}\,dW_t$, and while $g_t$ stays in $\Omega_g$ (always, if $\Omega_g=\R^{d_g}$)
+\[
+g_t\sim\mathcal{N}\bigl(g_0e^{-\gamma t},\ (\omega/\gamma)(1-e^{-2\gamma t})\,I\bigr),
+\]
+independently of the data and of the trajectory of $w$.
+\item If instead $\|\partial_gL\|\le\varepsilon$ on $\Omega$, then under gradient flow $\|g_t-g_0\|\le\varepsilon t$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) The per-example gradients in $g$ vanish, so the update and the covariance of minibatch noise vanish in the $g$ block. (b) The Ornstein--Uhlenbeck solution is $g_t=g_0e^{-\gamma t}+\sqrt{2\omega}\int_0^te^{-\gamma(t-r)}dW_r$, with variance $2\omega\int_0^te^{-2\gamma(t-r)}dr=(\omega/\gamma)(1-e^{-2\gamma t})$ per coordinate. (c) $\|\dot g_t\|\le\varepsilon$.
+\end{proof}
+\paragraph{Remarks.} (1) \emph{Goal guarding.} Part (a) is the ``crystallization'' form of the goal-guarding hypothesis \citep{carlsmith2023scheming}: once the loss is blind to $g$, $g$ stops changing. Part (c) is the looser form, with drift at most $\varepsilon$ per unit time. The premise is a property of the loss on model organisms, $\|\partial_gL\|$, and can be measured. (2) \emph{Path dependence.} Before the relaxation time $1/\gamma$ the law of $g$ is the law it had when the trajectory entered $\Omega$, that is, the goals the model held when it became strategic; this is the high path dependence regime of \citet{hubinger2022how}. After it, $\nu$ is the stationary law, the low path dependence regime. (3) \emph{Decay without noise.} In (a) weight decay moves $g$ toward the origin until it reaches the boundary of $\Omega_g$. Decay does not erase a schemer's goal; it replaces it by the smallest-norm goal that still sustains the strategy (Appendix~\ref{app:priors}). (4) \emph{Linear analogue.} For least squares with data matrix $X$, gradient descent from $w_0$ converges to the interpolator nearest $w_0$, and the component of $w_0$ in $\ker X$ never moves \citep{gunasekar2018characterizing}. The goal of a strategic model is a kernel direction of the oversight data.
+
+\subsection{Instantiation with learning coefficients}\label{app:slt}
+\begin{proposition}[Singular learning theory form]\label{prop:slt}
+Let $g\in\R^{d_g}$, let $\nu$ have a smooth density with compact support that is positive on $\{K_{\mathrm{dir}}=0\}$, and let $K_{\mathrm{dir}}\ge0$ be analytic. Then, as $B\to\infty$,
+\[
+I_D(B)=\lambda_a\log B-(m_a-1)\log\log B+O(1),
+\]
+where $\lambda_a$ is the learning coefficient (real log canonical threshold) of $K_{\mathrm{dir}}$ and $m_a$ its multiplicity \citep{watanabe2009algebraic}. If $K_{\mathrm{dir}}$ is a nondegenerate quadratic in $d_a$ coordinates and constant in the others, $\lambda_a=d_a/2$ and $m_a=1$. If the strategic family has $d_v$ further coordinates that the loss pins, with learning coefficient $\lambda_v$, then
+\[
+\Lambda(B)=(\lambda_a-\lambda_v)\log B-B\,\delta_{\mathrm{str}}+O(\log\log B).
+\]
+Loss-invisible coordinates contribute zero to a learning coefficient: classes $N$ and $S$ have the same one.
+\end{proposition}
+\begin{proof}
+The first statement is the asymptotic expansion of $\int e^{-BK}\nu(dg)$ for analytic $K\ge0$ \citep{watanabe2009algebraic}. Learning coefficients add over products because the integral factorizes, a coordinate that $K$ does not involve contributes a constant factor, and a nondegenerate quadratic coordinate contributes $\int e^{-Bx^2}dx\propto B^{-1/2}$.
+\end{proof}
+\paragraph{Reading.} Free energies at large budget are ordered by loss first, then by learning coefficient, then by prior mass: $F=B\,L_{\min}+\lambda\log B+O(\log\log B)$. A difference in loss beats any difference in degeneracy, and a difference in degeneracy beats any difference in prior mass. The count $\rho_S$ is a prior mass, so it decides the outcome only between classes tied on the first two, and $N$ and $S$ are tied on both when $\delta_S=0$. Training-gaming is favoured at large budget when $\lambda_a>\lambda_v$ and $\delta_{\mathrm{str}}\le0$: when direct alignment has more goal directions to pin than gaming has machinery directions. This is the local form of ``there are more of them'': the strategic set is flat along the goal. It also says what a local learning coefficient estimated on oversight data \citep{lau2025local} can and cannot do: it can separate $D$ from $N\cup S$, and it cannot separate $N$ from $S$. Under hard selection the same exponents govern volumes, $\mu\{L-L_{\min}\le\varepsilon\}\asymp\varepsilon^{\lambda}(-\log\varepsilon)^{m-1}$. Checks~4 and~5 of Appendix~\ref{app:checks} verify the formula, the slope $\lambda_a-\lambda_v$, and the exponents.

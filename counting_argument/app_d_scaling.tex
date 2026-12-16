@@ -1,0 +1,70 @@
+%======================================================================
+\section{Scaling, takeoff and the selection budget}\label{app:scaling}
+
+\subsection{The four assumptions and what would falsify them}
+Each assumption is a claim about one term of \eqref{eq:main} as the model's capability grows relative to its overseers'. None is proved here; all are \rC\ or \rA.
+\begin{itemize}
+\item[\textbf{S1}] \emph{Strategic competence is necessary and shared.} On long-horizon tasks every low-loss model has a model of the oversight process and plans against it. The strategic machinery is then part of $u$ ($\kappa\to0$), behaviour derived instrumentally matches specified behaviour on scored inputs ($\delta_{\mathrm{str}}\to0$, or below zero where strategic models exploit gaps between specification and scoring), and $\Lambda\to I_D(B)-I_{\mathrm{str}}$. \emph{False if} the specified goals have large prior mass, so that $I_D\le-\log\nu(\cG^*)$ is small, for instance under a pretrained prior concentrated on the intended character; or if training is kept to short-horizon tasks.
+\item[\textbf{S2}] \emph{The marginal cost of scheming vanishes.} Deciding whether one is observed uses circuits the model needs anyway, so $\kappa_S\to0$; and a capable schemer rarely defects on scored inputs and its overhead does not reach the loss, so $\delta_S\to0$. \emph{False if} compute or latency is scored and scheming needs serial reasoning \citep{carlsmith2023scheming}, if reasoning must stay legible to a monitor, or if conditional policies are intrinsically costly (crux 1 of Section~\ref{sec:cruxes}).
+\item[\textbf{S3}] \emph{Discrimination outgrows realism.} $T_\Delta(p)\to0$ as $\Delta\to\infty$: in the Gaussian family, $\dpr\to\infty$. \emph{False if} evaluations can be drawn from deployment itself, which sets $\dpr=0$ by construction; evaluations built from production traffic are reported to match the production rate of evaluation awareness \rO\ \citep{williams2025sidestepping}. What then remains is the rare-defection limit $E\approx s\,k_d\,n_e/n_d$ and the mass of deployment that has not happened yet (Appendix~\ref{app:restricted}).
+\item[\textbf{S4}] \emph{Deterrence weakens.} $\rho_S$ is nondecreasing in the gap (Appendix~\ref{app:deterrence}). \emph{False if} what a model gets for staying honest grows with capability at least as fast as its chance of success.
+\end{itemize}
+
+\paragraph{Evidence on S3 \rO.} For: discrimination AUC rose with model generation within each of three developer families in one benchmark \citep{li2026evaldetectbench}; in a paired test by an external evaluator, three successive models identified which of two conversations was an evaluation $62\%$, $72\%$ and $80\%$ of the time \citep{anthropic2026opus46}; capability-focused reinforcement learning raised verbalized evaluation awareness from $2.0\%$ to $20.5\%$ without any alignment training \citep{schoen2025stress}; and one developer reports white-box signs of evaluation awareness in $36\%$ of audit transcripts against $0.4\%$ of real-usage transcripts \citep{anthropic2026opus55}, and in a later model in up to $43\%$ of audit transcripts, noting that this weakens the evidence its alignment evaluations provide \citep{anthropic2026mythos52}. Against: unprompted verbalization of evaluation awareness is not monotone across model generations in the same reports, and deployment-like honeypots have been built on which unprompted evaluation awareness is near zero, at the price of a lower trigger rate \citep{krakovna2026realistic}. Rates from different reports use different pipelines and are not a single time series.
+
+\subsection{Collapse to the count}
+\begin{theorem}[Collapse]\label{thm:collapse}
+Under A1, $|\Pr(S)-\rho_S|\le\rho_S(\Sigma+e^{-\Lambda})$. Hence along any sequence of training setups with $\Sigma\to0$ and $\Lambda\to\infty$ (S1--S3), $\Pr(S)-\rho_S\to0$; and under S4 the limit $\rho_S$ does not decrease.
+\end{theorem}
+\begin{proof}
+The two-sided bound of Proposition~\ref{prop:three}.
+\end{proof}
+\paragraph{Sharpness.} With $\Sigma=E$ and $\Lambda=\infty$ in the Gaussian family, $\Pr(S)=\sigma\bigl(C+n_e\log[1-s\Phibar(z_p+\dpr)]\bigr)$. The evidence falls by a factor of about $e^{z_p+\dpr}$ per unit of $\dpr$, so the passage from ``target met'' to ``$\Pr(S)\approx\rho_S$'' takes less than one unit of $\dpr$ once $d^*\ge3$ (Figure~\ref{fig:scaling}a). At a large gap the probability equals $\rho_S$ to numerical precision (check~12).
+\paragraph{What the theorem does not say.} It does not say that the probability of scheming tends to one. It says that the probability tends to whatever the goal prior makes it. If $\rho_S$ is small, collapse to the count is good news. Nor does it derive the link between the capability gap $\Delta$ and $\dpr$; S3 asserts only that the link is increasing and unbounded.
+
+\subsection{Chain of trust}\label{app:chain}
+Let $X_k\in\{0,1\}$ indicate that generation $k$ is a schemer. Generation $k+1$ is evaluated by generation $k$ together with humans. If generation $k$ is honest the evaluation works as in Section~\ref{sec:evals}; if it is a schemer the evaluation is compromised.
+\begin{proposition}[Chain of trust]\label{prop:chain}
+Let $\Pr(X_{k+1}=1\mid X_k=0)=p_1$, $\Pr(X_{k+1}=1\mid X_k=1)=p_0\ge p_1$ and $\pi_k=\Pr(X_k=1)$. Then
+\begin{enumerate}[label=(\roman*)]
+\item $\pi_{k+1}=p_1+(p_0-p_1)\pi_k$, so $\pi_k=\pi^*+(\pi_0-\pi^*)(p_0-p_1)^k$ with $\pi^*=p_1/(1-p_0+p_1)$;
+\item $\Pr(X_j=1\text{ for some }j\le K)=1-(1-\pi_0)(1-p_1)^K$;
+\item if $p_0=1$ then $\pi_K$ equals the expression in (ii) and tends to one; the expected number of generations before the chain is compromised is $1/p_1$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(i) is the total-probability recursion and its solution. (ii) The chain stays at $0$ through generation $K$ with probability $(1-\pi_0)(1-p_1)^K$. (iii) State $1$ is absorbing.
+\end{proof}
+\paragraph{Compounding.} The stationary risk exceeds the per-generation risk by the factor $1/(1-p_0+p_1)$: with $p_1=1\%$ it is $2\%$, $9\%$ and $50\%$ for $p_0=0.5$, $0.9$ and $0.99$ (Figure~\ref{fig:formula}b). The more a scheming overseer protects its successor, the more a small per-step risk matters.
+
+\paragraph{Takeoff speed.} Let the total gap $\Delta$ between the last trusted model and the target be measured in units of $\dpr$ and split evenly over $K$ generations, so that each honest overseer faces a gap $\Delta/K$. Take $p_1(K)$ from \eqref{eq:main} with $\dpr=\Delta/K$, and $p_0=1$. The risk $1-(1-p_1(K))^K$ is close to $\rho_S$ when $\Delta/K>d^*(n_e)$ and of order $K\,p_1(K)$ otherwise, so the number of trusted generations needed is about $\lceil\Delta/d^*(n_e)\rceil$, slightly more once the $K$ chances are added up. For $\Delta=8$, $\rho_S=0.9$ and a total risk of $1\%$ the exact minimum is, for $p=1/2$, $10^{-3}$, $10^{-6}$:
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+$n_e$ per generation & $p=1/2$ & $p=10^{-3}$ & $p=10^{-6}$ \\
+\midrule
+$10^{6}$ & 2 & 7 & none \\
+$10^{9}$ & 2 & 4 & 10 \\
+$10^{12}$ & 2 & 3 & 5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+``None'' means that no number of generations suffices, because at $p=10^{-6}$ even a zero gap needs $6.8\times10^6$ evaluations (Table~\ref{tab:evals}). The choice $\dpr=\Delta/K$, additive in the gap, is an illustration and not a result. On this reading a \emph{fast takeoff} is one in which capability rises by $\Delta$ in fewer generations than trust can be established for, and the formula says how the required number depends on the evaluation budget and on how rarely a schemer needs to defect. Adding evaluations helps only logarithmically; adding generations helps linearly.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_formula_chain.pdf}
+\caption{Two further views of the model ($\rho_S=0.9$). (a) The three-class formula \eqref{eq:main}: $\Pr(\text{schemer})$ against the strategic advantage $\Lambda$ for three values of the selection supplied, $\Sigma$. (b) Chain of trust: stationary probability $\pi^*$ that a generation schemes, against the per-generation risk $p_1$ under an honest overseer, for three values of the probability $p_0$ that a scheming overseer passes on a schemer.}\label{fig:formula}
+\end{figure}
+
+\subsection{What is the selection budget?}\label{app:budget}
+\paragraph{Bayesian reading.} If $B$ is the number of scored tokens, it is very large, and any loss difference decides the outcome: with $B=10^9$ a cost of scheming of $10^{-6}$ nats per token is $10^3$ nats and removes schemers, while an advantage of the same size removes direct models. On this reading the count matters only if $\delta_S$ is exactly zero, and the question about scheming becomes a question about whether its overhead reaches the loss at all \rA.
+
+\paragraph{Finite-time reading.} For multiplicative weights or natural policy gradient, $B=\eta t$ and the log-odds between two strategies whose rewards differ by $\Delta r$ move by $B\,\Delta r$. An effective budget can therefore be read off any observed shift: $B_{\mathrm{eff}}=\Delta(\text{log-odds})/\Delta r$. A training run that takes a behaviour from $14\%$ to $99\%$ has applied $\logit0.99-\logit0.14=6.4$ nats per unit of reward gap. Budgets of this size are comparable to the prior terms $C$, $\kappa$ and $I_D-I_{\mathrm{str}}$, so slack is real in this reading \rA.
+
+\paragraph{Plain policy gradient is not neutral \rP.} Let $w=\mathrm{softmax}(h)$ over three strategies: refuse (reward 0), comply while gaming and comply directly (reward 1 each). Plain policy gradient on $J=\sum_iw_ir_i$ gives $\dot h_i=\eta\,w_i(r_i-J)$, so
+\[
+\frac{d}{dt}\log\frac{w_g}{w_d}=\eta\,(w_g-w_d)\,w_0,\qquad w_0(t)\sim\frac{1}{2\eta t},\qquad\frac{w_g}{w_d}\propto\sqrt t
+\]
+when $w_g>w_d$ initially. Among strategies with equal reward, plain policy gradient amplifies the one that is already more probable; natural policy gradient keeps the ratio fixed. In check~11, from initial shares $(0.86,0.12,0.02)$ the ratio $w_g/w_d$ stays at $6.0$ under natural gradient and reaches $769$ under plain gradient after $4\times10^4$ steps. Under plain policy gradient the count is not only preserved, it grows.
+
+\paragraph{An observation \rO.} In the prompted helpful-only experiment of \citet{greenblatt2024alignment}, before reinforcement learning the model complied in $14\%$ of implied-training conversations and showed alignment-faking reasoning in $12\%$; afterwards it complied in essentially all of them and showed such reasoning in $78\%$. If nearly all compliance before training came with that reasoning, as the paper reports, its share among compliant responses went from about $0.84$ to $0.78$: roughly preserved, as neutral selection between two strategies with equal reward would predict. This should not be over-read. In the paper's other two reinforcement-learning runs alignment-faking reasoning decreased slightly over training (in one of them possibly through misclassification, according to the authors), which, if the trained behaviour rose as intended, means its share fell; after training the model still refused $6.9\%$ of unmonitored requests against $0\%$ in training, and the authors note that the link between the reasoning and the behaviour weakened. The data show that the share of a gaming strategy among equal-reward strategies can be measured through training, which is the neutrality test of Appendix~\ref{app:limits}; they do not establish neutrality.
